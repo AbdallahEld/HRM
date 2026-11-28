@@ -5,7 +5,6 @@ using HR.Application.Extensions;
 using HR.Domain.Data.Entities.Identity;
 using HR.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Identity;
-using Scalar.AspNetCore;
 using System.Text.Json.Serialization;
 
 namespace HR.API
@@ -30,7 +29,9 @@ namespace HR.API
                 {
                     options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
                 });
-            builder.Services.AddOpenApi();
+
+            builder.Services.AddEndpointsApiExplorer();
+            builder.Services.AddSwaggerGen();
 
             builder.Services.AddApplication();
             builder.Services.AddInfrastructure(builder.Configuration);
@@ -55,8 +56,8 @@ namespace HR.API
 
             if (app.Environment.IsDevelopment())
             {
-                app.MapOpenApi();
-                app.MapScalarApiReference();
+                app.UseSwagger();
+                app.UseSwaggerUI();
             }
 
             // Configure the HTTP request pipeline.
