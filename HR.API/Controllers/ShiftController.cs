@@ -17,6 +17,7 @@ namespace HR.API.Controllers
         IMediator mediator) : ControllerBase
     {
         [HttpGet]
+        [Authorize]
         public async Task<ActionResult> GetAll ([FromQuery] GetAllShiftsQuery query)
         {
             var shifts = await mediator.Send(query);
@@ -24,6 +25,7 @@ namespace HR.API.Controllers
         }
 
         [HttpGet("{id:int}")]
+        [Authorize]
         public async Task<ActionResult> GetById([FromRoute] int id)
         {
             var shift = await mediator.Send(new GetShiftByIdQuery(id));

@@ -29,10 +29,12 @@ namespace HR.API.Controllers
             return Ok(ApiResponse<EmployeeReadDTO>.SuccessResponse(employee, "Employee retrieved successfully"));
         }
 
-        [HttpPost("promote-to-department-manager")]
+        [HttpPost("promote/{id:int}")]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<ActionResult> PromoteToDepartmentManager([FromBody] PromoteToDepartmentManagerCommand command)
+        public async Task<ActionResult> PromoteToDepartmentManager([FromRoute] int id)
         {
+            var command = new PromoteToDepartmentManagerCommand();
+            command.EmployeeId = id;
             var result = await mediator.Send(command);
             if (result.Success)
                 return Ok(result);

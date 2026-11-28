@@ -29,7 +29,7 @@ namespace HR.API.Controllers
             _mediator = mediator;
         }
 
-        [HttpPost("registerEployee")]
+        [HttpPost("register")]
         [Authorize(Roles = "HRManager,SystemAdmin")]
         public async Task<IActionResult> Register([FromBody] RegisterEmployeeCommand command)
         {

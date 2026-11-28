@@ -13,7 +13,7 @@ namespace HR.API.Controllers
     public class LeaveController (
         IMediator mediator): ControllerBase
     {
-        [HttpGet("getAllLeaves")]
+        [HttpGet]
         [Authorize(Roles = "HRManager,SystemAdmin")]
         public async Task<IActionResult> GetAllLeaveRequests([FromQuery] GetAllLeaveRequestsQuery query)
         {
@@ -25,7 +25,7 @@ namespace HR.API.Controllers
             return Ok(response);
         }
 
-        [HttpGet("getDepartmentEmployeeLeaves")]
+        [HttpGet("getDeptLeaves")]
         [Authorize(Roles = "DepartmentHead")]
         public async Task<IActionResult> GetDepartmentEmployeeLeaveRequests([FromQuery] GetDepartmentLeaveRequestsQuery query)
         {
@@ -45,7 +45,7 @@ namespace HR.API.Controllers
             return Ok(response);
         }
 
-        [HttpPatch("ApproveLeaveRequest/{leaveId}")]
+        [HttpPatch("approve/{leaveId}")]
         [Authorize(Roles = "DepartmentHead")]
         public async Task<IActionResult> ApproveLeaveRequest([FromRoute] int leaveId)
         {
