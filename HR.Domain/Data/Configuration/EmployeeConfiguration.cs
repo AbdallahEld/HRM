@@ -34,11 +34,9 @@ namespace HR.Domain.Data.Configuration
                    .IsUnique();
 
             builder.Property(e => e.BaseSalary)
-                   .IsRequired()
                    .HasPrecision(18, 2);
 
             builder.Property(e => e.HourlyRate)
-                   .IsRequired()
                    .HasPrecision(18, 2);
 
             builder.Property(e => e.Gender)
