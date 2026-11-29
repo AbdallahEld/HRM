@@ -8,6 +8,7 @@ using HR.Application.Features.Leave.Services.ValidatePastDate;
 using HR.Application.Features.Leaves.Services.ValidateActualManager;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using System.Reflection;
 
 namespace HR.Application.Extensions
 {
@@ -16,7 +17,15 @@ namespace HR.Application.Extensions
         public static void AddApplication(this IServiceCollection services)
         {
             var applicationAssembly = typeof(ApplicationServices).Assembly;
-            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
+            
+            services.AddMediatR(cfg =>
+            {
+                cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly());
+
+                cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+
+                cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            });
 
             services.AddValidatorsFromAssembly(applicationAssembly);
 
