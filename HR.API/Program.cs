@@ -6,6 +6,8 @@ using HR.Domain.Data.Entities.Identity;
 using HR.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Identity;
 using System.Text.Json.Serialization;
+using Serilog;
+using Serilog.Events;
 
 namespace HR.API
 {
@@ -38,9 +40,24 @@ namespace HR.API
             builder.Services.AddMicrosoftIdentity();
             builder.Services.AddJWT(builder.Configuration);
             builder.Services.AddCORS();
+            builder.Host.UseSerilog((context, configuration) =>
+            {
+                configuration
+                    .MinimumLevel.Information()
+
+                    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+                    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
+                    .MinimumLevel.Override("System", LogEventLevel.Warning)
+
+                    .Enrich.FromLogContext()
+                    .Enrich.WithProperty("Application", "HRManagementSystem")
+
+                    .WriteTo.Console();
+            });
 
 
             var app = builder.Build();
+            app.UseSerilogRequestLogging();
 
             using (var scope = app.Services.CreateScope())
             {

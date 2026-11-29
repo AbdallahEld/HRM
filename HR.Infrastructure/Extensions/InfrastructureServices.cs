@@ -17,7 +17,8 @@ namespace HR.Infrastructure.Extensions
             var connectionString = configuration.GetConnectionString("DefaultConnection");
             services.AddDbContext<HRDbContext>(options =>
             {
-                options.UseSqlServer(connectionString);
+                options.UseSqlServer(connectionString)
+                .EnableSensitiveDataLogging();
             });
 
 
