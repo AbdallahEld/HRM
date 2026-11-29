@@ -5,9 +5,10 @@ using HR.Application.Extensions;
 using HR.Domain.Data.Entities.Identity;
 using HR.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Identity;
-using System.Text.Json.Serialization;
+using Microsoft.OpenApi;
 using Serilog;
 using Serilog.Events;
+using System.Text.Json.Serialization;
 
 namespace HR.API
 {
@@ -33,27 +34,42 @@ namespace HR.API
                 });
 
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddSwaggerGen(option =>
+            {
+                option.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "Demo API",
+                    Version = "v1"
+                });
+
+                option.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Description = "Please enter a valid JWT token.",
+                    In = ParameterLocation.Header,
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT"
+                });
+
+                option.AddSecurityRequirement(document =>
+                    new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+                    });
+            });
 
             builder.Services.AddApplication();
             builder.Services.AddInfrastructure(builder.Configuration);
             builder.Services.AddMicrosoftIdentity();
             builder.Services.AddJWT(builder.Configuration);
             builder.Services.AddCORS();
-            builder.Host.UseSerilog((context, configuration) =>
-            {
-                configuration
-                    .MinimumLevel.Information()
 
-                    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
-                    .MinimumLevel.Override("Microsoft.Hosting.Lifetime", LogEventLevel.Information)
-                    .MinimumLevel.Override("System", LogEventLevel.Warning)
+            Log.Logger = new LoggerConfiguration()
+               .ReadFrom.Configuration(builder.Configuration)
+               .CreateLogger();
 
-                    .Enrich.FromLogContext()
-                    .Enrich.WithProperty("Application", "HRManagementSystem")
-
-                    .WriteTo.Console();
-            });
+            builder.Host.UseSerilog();
 
 
             var app = builder.Build();
