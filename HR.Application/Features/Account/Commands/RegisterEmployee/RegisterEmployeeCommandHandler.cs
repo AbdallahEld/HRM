@@ -62,7 +62,13 @@ namespace HR.Application.Features.Account.Commands.RegisterEmployee
                 return ApiResponse<int>.FailureResponse(identityResult.Errors.Select(e => e.Description).ToList(), "Registration failed");
             }
 
-            await userManager.AddToRoleAsync(newUser, "Employee");
+            var roleResult = await userManager.AddToRoleAsync(newUser, "Employee");
+
+            if (!roleResult.Succeeded)
+            {
+                var deleteUserResult = await userManager.DeleteAsync(newUser);
+                return ApiResponse<int>.FailureResponse(roleResult.Errors.Select(e => e.Description).ToList(), "Registration failed");
+            }
 
             await mediator.Publish(new EmployeeRegistered(newEmployee), cancellationToken);
             return ApiResponse<int>.SuccessResponse(newEmployee.Id, "Employee registered successfully");
