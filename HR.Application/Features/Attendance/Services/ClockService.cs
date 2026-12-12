@@ -21,5 +21,12 @@
 
             return r * c;
         }
+
+        public DateTime GetCurrentTimeInEgypt()
+        {
+            var egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            var localTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+            return localTime;
+        }
     }
 }

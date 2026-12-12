@@ -12,8 +12,7 @@ namespace HR.Application.Features.Attendance.Commands.ClockIn
     {
         public async Task<ApiResponse<int>> Handle(ClockInCommand request, CancellationToken cancellationToken)
         {
-            var egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
-            var localTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+            var localTime = clockService.GetCurrentTimeInEgypt();
 
             var today = DateOnly.FromDateTime(localTime);
             var actualTimeIn = TimeOnly.FromDateTime(localTime);
