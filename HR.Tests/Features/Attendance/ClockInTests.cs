@@ -4,6 +4,7 @@ using HR.Domain.Data.Entities;
 using HR.Domain.UnitOfWork;
 using Moq;
 using System.Linq.Expressions;
+using System.Reflection.Metadata;
 
 namespace HR.Tests.Features.Attendance
 {
@@ -21,6 +22,7 @@ namespace HR.Tests.Features.Attendance
             };
 
             var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
 
             unitOfWorkMock
                 .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
@@ -28,7 +30,7 @@ namespace HR.Tests.Features.Attendance
 
             var handler = new ClockInCommandHandler(
                 unitOfWorkMock.Object,
-                null);
+                clockServiceMock.Object);
 
             var result = await handler.Handle(request, CancellationToken.None);
 
@@ -62,6 +64,7 @@ namespace HR.Tests.Features.Attendance
             };
 
             var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
 
             unitOfWorkMock
                 .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
@@ -73,7 +76,7 @@ namespace HR.Tests.Features.Attendance
 
             var handler = new ClockInCommandHandler(
                 unitOfWorkMock.Object,
-                null);
+                clockServiceMock.Object);
 
             var result = await handler.Handle(request, CancellationToken.None);
 
@@ -102,6 +105,7 @@ namespace HR.Tests.Features.Attendance
             };
 
             var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
 
             unitOfWorkMock
                 .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
@@ -117,7 +121,7 @@ namespace HR.Tests.Features.Attendance
 
             var handler = new ClockInCommandHandler(
                 unitOfWorkMock.Object,
-                null);
+                clockServiceMock.Object);
 
             var result = await handler.Handle(request, CancellationToken.None);
 
@@ -147,6 +151,7 @@ namespace HR.Tests.Features.Attendance
             };
 
             var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
 
             unitOfWorkMock
                 .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
@@ -167,7 +172,7 @@ namespace HR.Tests.Features.Attendance
 
             var handler = new ClockInCommandHandler(
                 unitOfWorkMock.Object,
-                null);
+                clockServiceMock.Object);
 
             var result = await handler.Handle(request, CancellationToken.None);
 
@@ -344,7 +349,7 @@ namespace HR.Tests.Features.Attendance
 
             unitOfWorkMock
                 .Setup(uo => uo._ShiftRepository.GetByIdAsync(It.IsAny<int>()))
-                .ReturnsAsync(new Shift { Id = 1 , StartTime = TimeOnly.FromDateTime(DateTime.Now) , EndTime = TimeOnly.FromDateTime(DateTime.Now.AddHours(8)) });
+                .ReturnsAsync(new Shift { Id = 1, StartTime = TimeOnly.FromDateTime(DateTime.Now), EndTime = TimeOnly.FromDateTime(DateTime.Now.AddHours(8)) });
 
             var handler = new ClockInCommandHandler(
                 unitOfWorkMock.Object,
@@ -420,14 +425,14 @@ namespace HR.Tests.Features.Attendance
 
             unitOfWorkMock.Verify
                 (uo => uo._AttendanceRepository.AddAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>( a => 
+                    It.Is<HR.Domain.Data.Entities.Attendance>(a =>
                     a.EmployeeId == request.EmployeeId &&
                     a.LocationId == request.LocationId &&
                     a.ShiftId == 1)),
                     Times.Once);
 
             unitOfWorkMock.Verify
-                ( uo => uo.SaveChangesAsync(),
+                (uo => uo.SaveChangesAsync(),
                     Times.Once);
 
             clockServiceMock.
@@ -438,6 +443,358 @@ namespace HR.Tests.Features.Attendance
                     It.IsAny<decimal>(),
                     It.IsAny<decimal>()),
                 Times.Never);
+        }
+
+        [Fact]
+        public async Task Handle_WhenEmployeeClocksInBeforeShiftStarts_ShouldHaveZeroLateMinutes()
+        {
+            var request = new ClockInCommand
+            {
+                EmployeeId = 1,
+                LocationId = 1,
+                Lat = 30.0444M,
+                Long = 31.2357M
+            };
+
+            var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
+
+            clockServiceMock
+                .Setup(cs => cs.GetCurrentTimeInEgypt())
+                .Returns(new DateTime(2026, 12, 12, 8, 50, 0));
+
+            unitOfWorkMock
+                .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
+                .ReturnsAsync(new Employee
+                {
+                    Id = request.EmployeeId,
+                    DefaultShiftId = 1
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationRepository.GetByIdAsync(request.LocationId))
+                .ReturnsAsync(new Location
+                {
+                    Id = request.LocationId,
+                    IsRemote = false,
+                    Lat = 30.0441M,
+                    Long = 31.2356M
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationShiftsRepositroy.GetAsync(
+                    It.IsAny<Expression<Func<LocationShifts, bool>>>()))
+                .ReturnsAsync(new LocationShifts
+                {
+                    LocationId = request.LocationId,
+                    ShiftId = 1
+                });
+
+            clockServiceMock
+                .Setup(cs => cs.CalculateDistance(
+                    request.Lat,
+                    request.Long,
+                    It.IsAny<decimal>(),
+                    It.IsAny<decimal>()))
+                .Returns(50);
+
+            unitOfWorkMock
+                .Setup(uo => uo._AttendanceRepository.GetAsync(
+                    It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>>()))
+                .ReturnsAsync((HR.Domain.Data.Entities.Attendance)null);
+
+            unitOfWorkMock
+                .Setup(uo => uo._ShiftRepository.GetByIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(new Shift
+                {
+                    Id = 1,
+                    IsFlexible = false,
+                    StartTime = TimeOnly.FromDateTime(new DateTime(2026, 12, 12, 9, 0, 0)),
+                    GracePeriodMinutes = 15
+                });
+
+            var handler = new ClockInCommandHandler(
+                unitOfWorkMock.Object,
+                clockServiceMock.Object);
+
+            var result = await handler.Handle(request, CancellationToken.None);
+
+            Assert.True(result.Success);
+
+            unitOfWorkMock.Verify(
+                uo => uo._AttendanceRepository.AddAsync(
+                    It.Is<HR.Domain.Data.Entities.Attendance>(a =>
+                    a.LateMinutes == 0 &&
+                    a.TimeIn == new TimeOnly(8, 50))),
+                Times.Once);
+
+            unitOfWorkMock.Verify(
+                uo => uo.SaveChangesAsync(),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenClockInExactlyAtShiftTime_ShouldHaveZeroLateMinutes()
+        {
+            var request = new ClockInCommand
+            {
+                EmployeeId = 1,
+                LocationId = 1,
+                Lat = 30.0444M,
+                Long = 31.2357M
+            };
+
+            var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
+
+            clockServiceMock
+                .Setup(cs => cs.GetCurrentTimeInEgypt())
+                .Returns(new DateTime(2026, 12, 12, 9, 0, 0));
+
+            unitOfWorkMock
+                .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
+                .ReturnsAsync(new Employee
+                {
+                    Id = request.EmployeeId,
+                    DefaultShiftId = 1
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationRepository.GetByIdAsync(request.LocationId))
+                .ReturnsAsync(new Location
+                {
+                    Id = request.LocationId,
+                    IsRemote = false,
+                    Lat = 30.0441M,
+                    Long = 31.2356M
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationShiftsRepositroy.GetAsync(
+                    It.IsAny<Expression<Func<LocationShifts, bool>>>()))
+                .ReturnsAsync(new LocationShifts
+                {
+                    LocationId = request.LocationId,
+                    ShiftId = 1
+                });
+
+            clockServiceMock
+                .Setup(cs => cs.CalculateDistance(
+                    request.Lat,
+                    request.Long,
+                    It.IsAny<decimal>(),
+                    It.IsAny<decimal>()))
+                .Returns(50);
+
+            unitOfWorkMock
+                .Setup(uo => uo._AttendanceRepository.GetAsync(
+                    It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>>()))
+                .ReturnsAsync((HR.Domain.Data.Entities.Attendance)null);
+
+            unitOfWorkMock
+                .Setup(uo => uo._ShiftRepository.GetByIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(new Shift
+                {
+                    Id = 1,
+                    IsFlexible = false,
+                    StartTime = TimeOnly.FromDateTime(new DateTime(2026, 12, 12, 9, 0, 0)),
+                    GracePeriodMinutes = 15
+                });
+
+            var handler = new ClockInCommandHandler(
+                unitOfWorkMock.Object,
+                clockServiceMock.Object);
+
+            var result = await handler.Handle(request, CancellationToken.None);
+
+            Assert.True(result.Success);
+
+            unitOfWorkMock.Verify(
+                uo => uo._AttendanceRepository.AddAsync(
+                    It.Is<HR.Domain.Data.Entities.Attendance>(a =>
+                    a.LateMinutes == 0 &&
+                    a.TimeIn == new TimeOnly(9, 00))),
+                Times.Once);
+
+            unitOfWorkMock.Verify(
+                uo => uo.SaveChangesAsync(),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenClockInWithInGracePeriod_ShouldHaveZeroLateMinutes()
+        {
+            var request = new ClockInCommand
+            {
+                EmployeeId = 1,
+                LocationId = 1,
+                Lat = 30.0444M,
+                Long = 31.2357M
+            };
+
+            var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
+
+            clockServiceMock
+                .Setup(cs => cs.GetCurrentTimeInEgypt())
+                .Returns(new DateTime(2026, 12, 12, 9, 10, 0));
+
+            unitOfWorkMock
+                .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
+                .ReturnsAsync(new Employee
+                {
+                    Id = request.EmployeeId,
+                    DefaultShiftId = 1
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationRepository.GetByIdAsync(request.LocationId))
+                .ReturnsAsync(new Location
+                {
+                    Id = request.LocationId,
+                    IsRemote = false,
+                    Lat = 30.0441M,
+                    Long = 31.2356M
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationShiftsRepositroy.GetAsync(
+                    It.IsAny<Expression<Func<LocationShifts, bool>>>()))
+                .ReturnsAsync(new LocationShifts
+                {
+                    LocationId = request.LocationId,
+                    ShiftId = 1
+                });
+
+            clockServiceMock
+                .Setup(cs => cs.CalculateDistance(
+                    request.Lat,
+                    request.Long,
+                    It.IsAny<decimal>(),
+                    It.IsAny<decimal>()))
+                .Returns(50);
+
+            unitOfWorkMock
+                .Setup(uo => uo._AttendanceRepository.GetAsync(
+                    It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>>()))
+                .ReturnsAsync((HR.Domain.Data.Entities.Attendance)null);
+
+            unitOfWorkMock
+                .Setup(uo => uo._ShiftRepository.GetByIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(new Shift
+                {
+                    Id = 1,
+                    IsFlexible = false,
+                    StartTime = TimeOnly.FromDateTime(new DateTime(2026, 12, 12, 9, 0, 0)),
+                    GracePeriodMinutes = 15
+                });
+
+            var handler = new ClockInCommandHandler(
+                unitOfWorkMock.Object,
+                clockServiceMock.Object);
+
+            var result = await handler.Handle(request, CancellationToken.None);
+
+            Assert.True(result.Success);
+
+            unitOfWorkMock.Verify(
+                uo => uo._AttendanceRepository.AddAsync(
+                    It.Is<HR.Domain.Data.Entities.Attendance>(a =>
+                    a.LateMinutes == 0 &&
+                    a.TimeIn == new TimeOnly(9, 10))),
+                Times.Once);
+
+            unitOfWorkMock.Verify(
+                uo => uo.SaveChangesAsync(),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenClockInAfterGracePeriod_ShouldHaveLateMinutes()
+        {
+            var request = new ClockInCommand
+            {
+                EmployeeId = 1,
+                LocationId = 1,
+                Lat = 30.0444M,
+                Long = 31.2357M
+            };
+
+            var unitOfWorkMock = new Mock<IUnitOfWork>();
+            var clockServiceMock = new Mock<IClockService>();
+
+            clockServiceMock
+                .Setup(cs => cs.GetCurrentTimeInEgypt())
+                .Returns(new DateTime(2026, 12, 12, 9, 20, 0));
+
+            unitOfWorkMock
+                .Setup(uo => uo._EmployeeRepository.GetByIdAsync(request.EmployeeId))
+                .ReturnsAsync(new Employee
+                {
+                    Id = request.EmployeeId,
+                    DefaultShiftId = 1
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationRepository.GetByIdAsync(request.LocationId))
+                .ReturnsAsync(new Location
+                {
+                    Id = request.LocationId,
+                    IsRemote = false,
+                    Lat = 30.0441M,
+                    Long = 31.2356M
+                });
+
+            unitOfWorkMock
+                .Setup(uo => uo._LocationShiftsRepositroy.GetAsync(
+                    It.IsAny<Expression<Func<LocationShifts, bool>>>()))
+                .ReturnsAsync(new LocationShifts
+                {
+                    LocationId = request.LocationId,
+                    ShiftId = 1
+                });
+
+            clockServiceMock
+                .Setup(cs => cs.CalculateDistance(
+                    request.Lat,
+                    request.Long,
+                    It.IsAny<decimal>(),
+                    It.IsAny<decimal>()))
+                .Returns(50);
+
+            unitOfWorkMock
+                .Setup(uo => uo._AttendanceRepository.GetAsync(
+                    It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>>()))
+                .ReturnsAsync((HR.Domain.Data.Entities.Attendance)null);
+
+            unitOfWorkMock
+                .Setup(uo => uo._ShiftRepository.GetByIdAsync(It.IsAny<int>()))
+                .ReturnsAsync(new Shift
+                {
+                    Id = 1,
+                    IsFlexible = false,
+                    StartTime = TimeOnly.FromDateTime(new DateTime(2026, 12, 12, 9, 0, 0)),
+                    GracePeriodMinutes = 15
+                });
+
+            var handler = new ClockInCommandHandler(
+                unitOfWorkMock.Object,
+                clockServiceMock.Object);
+
+            var result = await handler.Handle(request, CancellationToken.None);
+
+            Assert.True(result.Success);
+
+            unitOfWorkMock.Verify(
+                uo => uo._AttendanceRepository.AddAsync(
+                    It.Is<HR.Domain.Data.Entities.Attendance>(a =>
+                    a.LateMinutes == 20 &&
+                    a.TimeIn == new TimeOnly(9, 20))),
+                Times.Once);
+
+            unitOfWorkMock.Verify(
+                uo => uo.SaveChangesAsync(),
+                Times.Once);
         }
     }
 }
