@@ -9,6 +9,11 @@ namespace HR.Tests.Features.Attendance
 {
     public class ClockOutTests
     {
+        private const int AttendanceId = 10;
+        private const int EmployeeId = 20;
+        private const int LocationId = 30;
+        private const int ShiftId = 40;
+
         private (
             ClockOutCommandHandler Handler,
             Mock<IUnitOfWork> UnitOfWorkMock,
@@ -41,11 +46,11 @@ namespace HR.Tests.Features.Attendance
                 .ReturnsAsync(attendance!);
 
             unitOfWorkMock
-                .Setup(uo => uo._LocationRepository.GetByIdAsync(1))
+                .Setup(uo => uo._LocationRepository.GetByIdAsync(LocationId))
                 .ReturnsAsync(location!);
 
             unitOfWorkMock
-                .Setup(uo => uo._ShiftRepository.GetByIdAsync(1))
+                .Setup(uo => uo._ShiftRepository.GetByIdAsync(ShiftId))
                 .ReturnsAsync(shift!);
 
             var handler = new ClockOutCommandHandler(
@@ -59,30 +64,35 @@ namespace HR.Tests.Features.Attendance
         {
             return new ClockOutCommand
             {
-                EmployeeId = 1,
-                LocationId = 1,
+                EmployeeId = EmployeeId,
+                LocationId = LocationId,
                 Lat = 30.0444M,
                 Long = 31.2357M
             };
         }
 
-        private static HR.Domain.Data.Entities.Attendance CreateAttendance(DateTime fixedTime)
+        private static HR.Domain.Data.Entities.Attendance CreateAttendance(
+            DateTime fixedTime,
+            TimeOnly? timeIn = null)
         {
             return new HR.Domain.Data.Entities.Attendance
             {
-                Id = 1,
-                EmployeeId = 1,
+                Id = AttendanceId,
+                EmployeeId = EmployeeId,
                 Date = DateOnly.FromDateTime(fixedTime),
-                TimeIn = new TimeOnly(9, 0),
-                ShiftId = 1
+                TimeIn = timeIn,
+                ShiftId = ShiftId
             };
         }
+
+        private static HR.Domain.Data.Entities.Attendance CreateAttendanceWithDefaultTimeIn(DateTime fixedTime)
+            => CreateAttendance(fixedTime, new TimeOnly(9, 0));
 
         private static Location CreateLocation(bool isRemote = false)
         {
             return new Location
             {
-                Id = 1,
+                Id = LocationId,
                 Address = isRemote ? "Remote Office" : "Office",
                 Lat = 30.0445M,
                 Long = 31.2350M,
@@ -90,30 +100,93 @@ namespace HR.Tests.Features.Attendance
             };
         }
 
-        private static Shift CreateFixedShift(int gracePeriodMinutes = 30)
+        private static Shift CreateFixedShift(
+            int gracePeriodMinutes = 30,
+            TimeOnly? endTime = null)
         {
             return new Shift
             {
-                Id = 1,
+                Id = ShiftId,
                 Name = "Standard Shift",
                 StartTime = new TimeOnly(9, 0),
-                EndTime = new TimeOnly(17, 0),
+                EndTime = endTime,
                 IsFlexible = false,
                 RequiredHours = 8,
                 GracePeriodMinutes = gracePeriodMinutes
             };
         }
 
+        private static Shift CreateDefaultFixedShift(int gracePeriodMinutes = 30)
+            => CreateFixedShift(gracePeriodMinutes, new TimeOnly(17, 0));
+
         private static Shift CreateFlexibleShift(int gracePeriodMinutes = 30)
         {
             return new Shift
             {
-                Id = 1,
+                Id = ShiftId,
                 Name = "Flexible Shift",
                 IsFlexible = true,
                 RequiredHours = 8,
                 GracePeriodMinutes = gracePeriodMinutes
             };
+        }
+
+        [Fact]
+        public async Task Handle_ShouldQueryActiveAttendanceForEmployeeAndTodayWithoutTimeOut()
+        {
+            var fixedTime = new DateTime(2026, 12, 12, 17, 0, 0);
+            var today = DateOnly.FromDateTime(fixedTime);
+            Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>? capturedPredicate = null;
+
+            var scenario = CreateScenario(
+                fixedTime,
+                CreateAttendanceWithDefaultTimeIn(fixedTime),
+                CreateLocation(),
+                CreateDefaultFixedShift());
+
+            scenario.UnitOfWorkMock
+                .Setup(uo => uo._AttendanceRepository.GetAsync(
+                    It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, object>>[]>()))
+                .Callback<
+                    Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>,
+                    bool,
+                    Expression<Func<HR.Domain.Data.Entities.Attendance, object>>[]>((expr, _, _) => capturedPredicate = expr)
+                .ReturnsAsync(CreateAttendanceWithDefaultTimeIn(fixedTime));
+
+            await scenario.Handler.Handle(CreateRequest(), CancellationToken.None);
+
+            Assert.NotNull(capturedPredicate);
+            var predicate = capturedPredicate!.Compile();
+
+            Assert.True(predicate(new HR.Domain.Data.Entities.Attendance
+            {
+                EmployeeId = EmployeeId,
+                Date = today,
+                TimeOut = null
+            }));
+
+            Assert.False(predicate(new HR.Domain.Data.Entities.Attendance
+            {
+                EmployeeId = EmployeeId + 1,
+                Date = today,
+                TimeOut = null
+            }));
+
+            Assert.False(predicate(new HR.Domain.Data.Entities.Attendance
+            {
+                EmployeeId = EmployeeId,
+                Date = today.AddDays(-1),
+                TimeOut = null
+            }));
+
+            Assert.False(predicate(new HR.Domain.Data.Entities.Attendance
+            {
+                EmployeeId = EmployeeId,
+                Date = today,
+                TimeOut = new TimeOnly(16, 0)
+            }));
         }
 
         [Fact]
@@ -125,13 +198,13 @@ namespace HR.Tests.Features.Attendance
                 fixedTime,
                 null,
                 CreateLocation(),
-                CreateFixedShift());
+                CreateDefaultFixedShift());
 
             var result = await scenario.Handler.Handle(
                 CreateRequest(), CancellationToken.None);
 
             Assert.False(result.Success);
-
+            Assert.Equal("Clock-Out failed", result.Message);
             Assert.Contains(
                 "No active clock-in record found for today to clock out from.",
                 result.Errors);
@@ -153,14 +226,15 @@ namespace HR.Tests.Features.Attendance
 
             var scenario = CreateScenario(
                 fixedTime,
-                CreateAttendance(fixedTime),
+                CreateAttendanceWithDefaultTimeIn(fixedTime),
                 null,
-                CreateFixedShift());
+                CreateDefaultFixedShift());
 
             var result = await scenario.Handler.Handle(
                 CreateRequest(), CancellationToken.None);
 
             Assert.False(result.Success);
+            Assert.Equal("Clock-Out failed", result.Message);
             Assert.Contains("Location not found.", result.Errors);
 
             scenario.UnitOfWorkMock.Verify(
@@ -173,26 +247,36 @@ namespace HR.Tests.Features.Attendance
                 Times.Never());
         }
 
-        [Fact]
-        public async Task Handle_WhenEmployeeTooFarFromWorkPlace_ShouldReturnFailureResponse()
+        [Theory]
+        [InlineData(100.1, 100)]
+        [InlineData(150.6, 151)]
+        [InlineData(3000, 3000)]
+        public async Task Handle_WhenEmployeeTooFarFromWorkPlace_ShouldReturnFailureResponse(
+            double distance,
+            int expectedRoundedDistance)
         {
             var fixedTime = new DateTime(2026, 12, 12, 17, 0, 0);
+            var request = CreateRequest();
+            var location = CreateLocation();
 
             var scenario = CreateScenario(
                 fixedTime,
-                CreateAttendance(fixedTime),
-                CreateLocation(),
-                CreateFixedShift(),
-                distance: 3000);
+                CreateAttendanceWithDefaultTimeIn(fixedTime),
+                location,
+                CreateDefaultFixedShift(),
+                distance: distance);
 
-            var result = await scenario.Handler.Handle(
-                CreateRequest(), CancellationToken.None);
+            var result = await scenario.Handler.Handle(request, CancellationToken.None);
 
             Assert.False(result.Success);
-
+            Assert.Equal("Clock-Out failed", result.Message);
             Assert.Contains(
-                "You are too far from the workplace. Distance: 3000m.",
+                $"You are too far from the workplace. Distance: {expectedRoundedDistance}m.",
                 result.Errors);
+
+            scenario.ClockServiceMock.Verify(
+                cs => cs.CalculateDistance(request.Lat, request.Long, location.Lat, location.Long),
+                Times.Once());
 
             scenario.UnitOfWorkMock.Verify(
                 uo => uo._AttendanceRepository.UpdateAsync(
@@ -211,7 +295,7 @@ namespace HR.Tests.Features.Attendance
 
             var scenario = CreateScenario(
                 fixedTime,
-                CreateAttendance(fixedTime),
+                CreateAttendanceWithDefaultTimeIn(fixedTime),
                 CreateLocation(),
                 null,
                 distance: 50);
@@ -220,6 +304,7 @@ namespace HR.Tests.Features.Attendance
                 CreateRequest(), CancellationToken.None);
 
             Assert.False(result.Success);
+            Assert.Equal("Clock-Out failed", result.Message);
             Assert.Contains("Shift data not found.", result.Errors);
 
             scenario.UnitOfWorkMock.Verify(
@@ -236,17 +321,21 @@ namespace HR.Tests.Features.Attendance
         public async Task Handle_WhenLocationIsRemote_ShouldSkipDistanceValidation()
         {
             var fixedTime = new DateTime(2026, 12, 12, 17, 0, 0);
+            var attendance = CreateAttendanceWithDefaultTimeIn(fixedTime);
 
             var scenario = CreateScenario(
                 fixedTime,
-                CreateAttendance(fixedTime),
+                attendance,
                 CreateLocation(isRemote: true),
-                CreateFixedShift());
+                CreateDefaultFixedShift());
 
             var result = await scenario.Handler.Handle(
                 CreateRequest(), CancellationToken.None);
 
             Assert.True(result.Success);
+            Assert.Equal(AttendanceId, result.Data);
+            Assert.Equal("Clocked-Out successfully", result.Message);
+            Assert.Equal(new TimeOnly(17, 0), attendance.TimeOut);
 
             scenario.ClockServiceMock.Verify(
                 cs => cs.CalculateDistance(
@@ -257,8 +346,7 @@ namespace HR.Tests.Features.Attendance
                 Times.Never());
 
             scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.IsAny<HR.Domain.Data.Entities.Attendance>()),
+                uo => uo._AttendanceRepository.UpdateAsync(attendance),
                 Times.Once());
 
             scenario.UnitOfWorkMock.Verify(
@@ -267,105 +355,33 @@ namespace HR.Tests.Features.Attendance
         }
 
         [Fact]
-        public async Task Handle_WhenEmployeeWithinAllowedDistance_ShouldContinueClockOut()
+        public async Task Handle_WhenEmployeeAtMaxAllowedDistance_ShouldContinueClockOut()
         {
             var fixedTime = new DateTime(2026, 12, 12, 17, 0, 0);
+            var request = CreateRequest();
+            var location = CreateLocation();
+            var attendance = CreateAttendanceWithDefaultTimeIn(fixedTime);
 
             var scenario = CreateScenario(
                 fixedTime,
-                CreateAttendance(fixedTime),
-                CreateLocation(),
-                CreateFixedShift(),
+                attendance,
+                location,
+                CreateDefaultFixedShift(),
                 distance: 100);
 
-            var result = await scenario.Handler.Handle(
-                CreateRequest(), CancellationToken.None);
+            var result = await scenario.Handler.Handle(request, CancellationToken.None);
 
             Assert.True(result.Success);
-
-            scenario.ClockServiceMock.Verify(
-                cs => cs.CalculateDistance(
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>()),
-                Times.Once());
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.IsAny<HR.Domain.Data.Entities.Attendance>()),
-                Times.Once());
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo.SaveChangesAsync(),
-                Times.Once());
-        }
-
-        [Fact]
-        public async Task Handle_WhenClockOutBeforeShiftEnds_CalculateEarlyDepartureMinutes()
-        {
-            var fixedTime = new DateTime(2026, 12, 12, 13, 0, 0);
-            var attendance = CreateAttendance(fixedTime);
-
-            var scenario = CreateScenario(
-                fixedTime,
-                attendance,
-                CreateLocation(),
-                CreateFixedShift());
-
-            var result = await scenario.Handler.Handle(
-                CreateRequest(), CancellationToken.None);
-
-            Assert.True(result.Success);
-
-            Assert.Equal(new TimeOnly(13, 0), attendance.TimeOut);
-            Assert.Equal(240, attendance.EarlyDepartureMinutes);
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 240)),
-                Times.Once());
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo.SaveChangesAsync(),
-                Times.Once());
-
-            scenario.ClockServiceMock.Verify(
-                cs => cs.CalculateDistance(
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>()),
-                Times.Once());
-        }
-
-        [Fact]
-        public async Task Handle_WhenClockOutExactlyAtShiftEnd_EarlyDepartureShouldBeZero()
-        {
-            var fixedTime = new DateTime(2026, 12, 12, 17, 0, 0);
-            var attendance = CreateAttendance(fixedTime);
-
-            var scenario = CreateScenario(
-                fixedTime,
-                attendance,
-                CreateLocation(),
-                CreateFixedShift());
-
-            var result = await scenario.Handler.Handle(
-                CreateRequest(), CancellationToken.None);
-
-            Assert.True(result.Success);
-
+            Assert.Equal(AttendanceId, result.Data);
+            Assert.Equal("Clocked-Out successfully", result.Message);
             Assert.Equal(new TimeOnly(17, 0), attendance.TimeOut);
-            Assert.Equal(0, attendance.EarlyDepartureMinutes);
-            Assert.Equal(0, attendance.OverTimeHours);
+
+            scenario.ClockServiceMock.Verify(
+                cs => cs.CalculateDistance(request.Lat, request.Long, location.Lat, location.Long),
+                Times.Once());
 
             scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 0 &&
-                             a.OverTimeHours == 0)),
+                uo => uo._AttendanceRepository.UpdateAsync(attendance),
                 Times.Once());
 
             scenario.UnitOfWorkMock.Verify(
@@ -373,31 +389,41 @@ namespace HR.Tests.Features.Attendance
                 Times.Once());
         }
 
-        [Fact]
-        public async Task Handle_WhenClockOutWithinOverTimeGracePeriod_ShouldHaveNoOverTime()
+        [Theory]
+        [InlineData(13, 0, 30, 240, 0)]
+        [InlineData(17, 0, 30, 0, 0)]
+        [InlineData(17, 30, 60, 0, 0)]
+        [InlineData(17, 30, 30, 0, 0)]
+        [InlineData(18, 0, 30, 0, 1)]
+        [InlineData(18, 30, 30, 0, 1)]
+        public async Task Handle_WhenFixedShift_ShouldCalculateEarlyDepartureAndOverTime(
+            int clockOutHour,
+            int clockOutMinute,
+            int gracePeriodMinutes,
+            int expectedEarlyDepartureMinutes,
+            int expectedOverTimeHours)
         {
-            var fixedTime = new DateTime(2026, 12, 12, 17, 30, 0);
-            var attendance = CreateAttendance(fixedTime);
+            var fixedTime = new DateTime(2026, 12, 12, clockOutHour, clockOutMinute, 0);
+            var attendance = CreateAttendanceWithDefaultTimeIn(fixedTime);
 
             var scenario = CreateScenario(
                 fixedTime,
                 attendance,
                 CreateLocation(),
-                CreateFixedShift(gracePeriodMinutes: 60));
+                CreateDefaultFixedShift(gracePeriodMinutes));
 
             var result = await scenario.Handler.Handle(
                 CreateRequest(), CancellationToken.None);
 
             Assert.True(result.Success);
-
-            Assert.Equal(0, attendance.OverTimeHours);
-            Assert.Equal(0, attendance.EarlyDepartureMinutes);
+            Assert.Equal(AttendanceId, result.Data);
+            Assert.Equal("Clocked-Out successfully", result.Message);
+            Assert.Equal(new TimeOnly(clockOutHour, clockOutMinute), attendance.TimeOut);
+            Assert.Equal(expectedEarlyDepartureMinutes, attendance.EarlyDepartureMinutes);
+            Assert.Equal(expectedOverTimeHours, attendance.OverTimeHours);
 
             scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 0 &&
-                             a.OverTimeHours == 0)),
+                uo => uo._AttendanceRepository.UpdateAsync(attendance),
                 Times.Once());
 
             scenario.UnitOfWorkMock.Verify(
@@ -406,30 +432,70 @@ namespace HR.Tests.Features.Attendance
         }
 
         [Fact]
-        public async Task Handle_WhenClockOutAfterOverTimeGracePeriod_ShouldHaveOverTime()
+        public async Task Handle_WhenFixedShiftAndEndTimeIsNull_ShouldClockOutWithoutEarlyDepartureOrOverTime()
         {
-            var fixedTime = new DateTime(2026, 12, 12, 18, 0, 0);
-            var attendance = CreateAttendance(fixedTime);
+            var fixedTime = new DateTime(2026, 12, 12, 15, 0, 0);
+            var attendance = CreateAttendanceWithDefaultTimeIn(fixedTime);
 
             var scenario = CreateScenario(
                 fixedTime,
                 attendance,
                 CreateLocation(),
-                CreateFixedShift(gracePeriodMinutes: 30));
+                CreateFixedShift(endTime: null));
 
             var result = await scenario.Handler.Handle(
                 CreateRequest(), CancellationToken.None);
 
             Assert.True(result.Success);
-
-            Assert.Equal(1, attendance.OverTimeHours);
+            Assert.Equal(AttendanceId, result.Data);
+            Assert.Equal("Clocked-Out successfully", result.Message);
+            Assert.Equal(new TimeOnly(15, 0), attendance.TimeOut);
             Assert.Equal(0, attendance.EarlyDepartureMinutes);
+            Assert.Equal(0, attendance.OverTimeHours);
 
             scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 0 &&
-                             a.OverTimeHours == 1)),
+                uo => uo._AttendanceRepository.UpdateAsync(attendance),
+                Times.Once());
+
+            scenario.UnitOfWorkMock.Verify(
+                uo => uo.SaveChangesAsync(),
+                Times.Once());
+        }
+
+        [Theory]
+        [InlineData(16, 0, 30, 60, 0)]
+        [InlineData(17, 0, 30, 0, 0)]
+        [InlineData(17, 30, 60, 0, 0)]
+        [InlineData(17, 30, 30, 0, 0)]
+        [InlineData(18, 30, 30, 0, 1)]
+        public async Task Handle_WhenFlexibleShift_ShouldCalculateEarlyDepartureAndOverTime(
+            int clockOutHour,
+            int clockOutMinute,
+            int gracePeriodMinutes,
+            int expectedEarlyDepartureMinutes,
+            int expectedOverTimeHours)
+        {
+            var fixedTime = new DateTime(2026, 12, 12, clockOutHour, clockOutMinute, 0);
+            var attendance = CreateAttendanceWithDefaultTimeIn(fixedTime);
+
+            var scenario = CreateScenario(
+                fixedTime,
+                attendance,
+                CreateLocation(isRemote: true),
+                CreateFlexibleShift(gracePeriodMinutes));
+
+            var result = await scenario.Handler.Handle(
+                CreateRequest(), CancellationToken.None);
+
+            Assert.True(result.Success);
+            Assert.Equal(AttendanceId, result.Data);
+            Assert.Equal("Clocked-Out successfully", result.Message);
+            Assert.Equal(new TimeOnly(clockOutHour, clockOutMinute), attendance.TimeOut);
+            Assert.Equal(expectedEarlyDepartureMinutes, attendance.EarlyDepartureMinutes);
+            Assert.Equal(expectedOverTimeHours, attendance.OverTimeHours);
+
+            scenario.UnitOfWorkMock.Verify(
+                uo => uo._AttendanceRepository.UpdateAsync(attendance),
                 Times.Once());
 
             scenario.UnitOfWorkMock.Verify(
@@ -438,10 +504,10 @@ namespace HR.Tests.Features.Attendance
         }
 
         [Fact]
-        public async Task Handle_WhenFlexibleShiftAndWorkedHoursLessThanRequired_ShouldCalculateEarlyDepartureMinutes()
+        public async Task Handle_WhenFlexibleShiftAndTimeInIsNull_ShouldClockOutWithoutEarlyDepartureOrOverTime()
         {
             var fixedTime = new DateTime(2026, 12, 12, 16, 0, 0);
-            var attendance = CreateAttendance(fixedTime);
+            var attendance = CreateAttendance(fixedTime, timeIn: null);
 
             var scenario = CreateScenario(
                 fixedTime,
@@ -453,121 +519,14 @@ namespace HR.Tests.Features.Attendance
                 CreateRequest(), CancellationToken.None);
 
             Assert.True(result.Success);
-
+            Assert.Equal(AttendanceId, result.Data);
+            Assert.Equal("Clocked-Out successfully", result.Message);
             Assert.Equal(new TimeOnly(16, 0), attendance.TimeOut);
-            Assert.Equal(60, attendance.EarlyDepartureMinutes);
-            Assert.Equal(0, attendance.OverTimeHours);
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 60 &&
-                             a.OverTimeHours == 0)),
-                Times.Once());
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo.SaveChangesAsync(),
-                Times.Once());
-
-            scenario.ClockServiceMock.Verify(
-                cs => cs.CalculateDistance(
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>(),
-                    It.IsAny<decimal>()),
-                Times.Never());
-        }
-
-        [Fact]
-        public async Task Handle_WhenFlexibleShiftAndWorkedHoursExactlyEqualRequired_ShouldHaveNoEarlyDepartureOrOverTime()
-        {
-            var fixedTime = new DateTime(2026, 12, 12, 17, 0, 0);
-            var attendance = CreateAttendance(fixedTime);
-
-            var scenario = CreateScenario(
-                fixedTime,
-                attendance,
-                CreateLocation(isRemote: true),
-                CreateFlexibleShift());
-
-            var result = await scenario.Handler.Handle(
-                CreateRequest(), CancellationToken.None);
-
-            Assert.True(result.Success);
-
-            Assert.Equal(new TimeOnly(17, 0), attendance.TimeOut);
             Assert.Equal(0, attendance.EarlyDepartureMinutes);
             Assert.Equal(0, attendance.OverTimeHours);
 
             scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 0 &&
-                             a.OverTimeHours == 0)),
-                Times.Once());
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo.SaveChangesAsync(),
-                Times.Once());
-        }
-
-        [Fact]
-        public async Task Handle_WhenFlexibleShiftAndExtraTimeWithinGracePeriod_ShouldHaveNoOverTime()
-        {
-            var fixedTime = new DateTime(2026, 12, 12, 17, 30, 0);
-            var attendance = CreateAttendance(fixedTime);
-
-            var scenario = CreateScenario(
-                fixedTime,
-                attendance,
-                CreateLocation(isRemote: true),
-                CreateFlexibleShift(gracePeriodMinutes: 60));
-
-            var result = await scenario.Handler.Handle(
-                CreateRequest(), CancellationToken.None);
-
-            Assert.True(result.Success);
-
-            Assert.Equal(0, attendance.EarlyDepartureMinutes);
-            Assert.Equal(0, attendance.OverTimeHours);
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 0 &&
-                             a.OverTimeHours == 0)),
-                Times.Once());
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo.SaveChangesAsync(),
-                Times.Once());
-        }
-
-        [Fact]
-        public async Task Handle_WhenFlexibleShiftAndExtraTimeExceedsGracePeriod_ShouldCalculateOverTimeHours()
-        {
-            var fixedTime = new DateTime(2026, 12, 12, 18, 30, 0);
-            var attendance = CreateAttendance(fixedTime);
-
-            var scenario = CreateScenario(
-                fixedTime,
-                attendance,
-                CreateLocation(isRemote: true),
-                CreateFlexibleShift(gracePeriodMinutes: 30));
-
-            var result = await scenario.Handler.Handle(
-                CreateRequest(), CancellationToken.None);
-
-            Assert.True(result.Success);
-
-            Assert.Equal(0, attendance.EarlyDepartureMinutes);
-            Assert.Equal(1, attendance.OverTimeHours);
-
-            scenario.UnitOfWorkMock.Verify(
-                uo => uo._AttendanceRepository.UpdateAsync(
-                    It.Is<HR.Domain.Data.Entities.Attendance>(
-                        a => a.EarlyDepartureMinutes == 0 &&
-                             a.OverTimeHours == 1)),
+                uo => uo._AttendanceRepository.UpdateAsync(attendance),
                 Times.Once());
 
             scenario.UnitOfWorkMock.Verify(
