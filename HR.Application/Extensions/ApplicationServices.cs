@@ -2,6 +2,7 @@
 using HR.Application.Behaviors;
 using HR.Application.Features.Attendance.Services;
 using HR.Application.Features.Departments.Services.DepartmentCapacityValidator;
+using HR.Application.Features.Departments.Services.DepartmentHierarchyValidator;
 using HR.Application.Features.Leave.Services.ValidateLeaveBalance;
 using HR.Application.Features.Leave.Services.ValidateNoOverlap;
 using HR.Application.Features.Leave.Services.ValidatePastDate;
@@ -31,6 +32,7 @@ namespace HR.Application.Extensions
 
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
             services.AddScoped<IDepartmentCapacityValidator, DepartmentCapacityValidator>();
+            services.AddScoped<IDepartmentHierarchyValidator, DepartmentHierarchyValidator>();
             services.AddScoped<INoOverlapChecker, NoOverlapChecker>();
             services.AddScoped<ILeaveBalanceChecker, LeaveBalanceChecker>();
             services.AddScoped<IPastDateChecker, PastDateChecker>();
