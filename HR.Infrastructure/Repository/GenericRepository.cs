@@ -21,6 +21,7 @@ namespace HR.Infrastructure.Repository
             string? sortBy = null,
             bool isDescending = false,
             bool trackChanges = false,
+            CancellationToken cancellationToken = default,
             params Expression<Func<T, object>>[] includes)
         {
             IQueryable<T> query = _dbSet;
@@ -42,7 +43,7 @@ namespace HR.Infrastructure.Repository
                 query = query.OrderBy($"{sortBy} {sortingDirection}");
             }
 
-            return await query.ToListAsync();
+            return await query.ToListAsync(cancellationToken);
         }
         public async Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {

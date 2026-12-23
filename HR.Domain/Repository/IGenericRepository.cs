@@ -9,6 +9,7 @@ namespace HR.Domain.Repository
             string? sortBy = null,
             bool isDescending = false,
             bool trackChanges = false,
+            CancellationToken cancellationToken = default,
             params Expression<Func<T, object>>[] includes
             );
         Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default);

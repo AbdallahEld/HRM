@@ -10,7 +10,7 @@ namespace HR.Application.Features.Departments.Queries.GetAllDepartments
     {
         public async Task<ApiResponse<IReadOnlyList<DepartmentReadDTO>>> Handle(GetAllDepartmentsQuery request, CancellationToken cancellationToken)
         {
-            var departments = await unitOfWork._DepartmentRepository.GetAllAsync();
+            var departments = await unitOfWork._DepartmentRepository.GetAllAsync(cancellationToken: cancellationToken);
 
             var departmentReadDTOs = departments.Select(d => new DepartmentReadDTO
             {

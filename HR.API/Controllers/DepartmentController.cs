@@ -16,9 +16,9 @@ namespace HR.API.Controllers
     {
         [HttpGet]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<ActionResult> GetAll([FromQuery] GetAllDepartmentsQuery query)
+        public async Task<ActionResult> GetAll([FromQuery] GetAllDepartmentsQuery query, CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(query);
+            var response = await mediator.Send(query, cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);
