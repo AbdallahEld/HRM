@@ -95,8 +95,8 @@ namespace HR.Tests.Features.Department
             var lookup = departments.ToDictionary(d => d.Id);
 
             unitOfWorkMock
-                .Setup(u => u._DepartmentRepository.GetByIdAsync(It.IsAny<int>()))
-                .ReturnsAsync((int id) => lookup.TryGetValue(id, out var dept) ? dept : null);
+                .Setup(u => u._DepartmentRepository.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int id, CancellationToken _) => lookup.TryGetValue(id, out var dept) ? dept : null);
 
             var validator = new DepartmentHierarchyValidator(unitOfWorkMock.Object);
 
@@ -788,8 +788,9 @@ namespace HR.Tests.Features.Department
 
             scenario.UnitOfWorkMock
                 .Setup(u => u._DepartmentRepository.FindAsync(
-                    It.IsAny<Expression<Func<DepartmentEntity, bool>>>()))
-                .Callback<Expression<Func<DepartmentEntity, bool>>>(expr => capturedPredicate = expr)
+                    It.IsAny<Expression<Func<DepartmentEntity, bool>>>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<Expression<Func<DepartmentEntity, bool>>, CancellationToken>((expr, _) => capturedPredicate = expr)
                 .ReturnsAsync(new List<DepartmentEntity>());
 
             await scenario.Validator.ValidateParentCapacityAsync(DepartmentId, 50);
@@ -811,8 +812,9 @@ namespace HR.Tests.Features.Department
 
             scenario.UnitOfWorkMock
                 .Setup(u => u._DepartmentRepository.FindAsync(
-                    It.IsAny<Expression<Func<DepartmentEntity, bool>>>()))
-                .Callback<Expression<Func<DepartmentEntity, bool>>>(expr => capturedPredicate = expr)
+                    It.IsAny<Expression<Func<DepartmentEntity, bool>>>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<Expression<Func<DepartmentEntity, bool>>, CancellationToken>((expr, _) => capturedPredicate = expr)
                 .ReturnsAsync(new List<DepartmentEntity>());
 
             await scenario.Validator.ValidateChildCapacityAsync(ParentDepartmentId, 40, currentDepartmentId: DepartmentId);
