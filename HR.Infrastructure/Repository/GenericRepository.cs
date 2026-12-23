@@ -45,6 +45,46 @@ namespace HR.Infrastructure.Repository
 
             return await query.ToListAsync(cancellationToken);
         }
+
+        public async Task<(IReadOnlyList<T> Items, int TotalCount)> GetPagedAsync(
+            int pageNumber,
+            int pageSize,
+            Expression<Func<T, bool>>? filter = null,
+            string? sortBy = null,
+            bool isDescending = false,
+            bool trackChanges = false,
+            CancellationToken cancellationToken = default,
+            params Expression<Func<T, object>>[] includes)
+        {
+            IQueryable<T> query = _dbSet;
+
+            if (!trackChanges)
+                query = query.AsNoTracking();
+
+            if (filter != null)
+                query = query.Where(filter);
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            foreach (var include in includes)
+            {
+                query = query.Include(include);
+            }
+
+            if (!string.IsNullOrEmpty(sortBy))
+            {
+                var sortingDirection = isDescending ? "DESC" : "ASC";
+                query = query.OrderBy($"{sortBy} {sortingDirection}");
+            }
+
+            var items = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return (items, totalCount);
+        }
+
         public async Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             return await _dbSet.FindAsync(new Object[] { id }, cancellationToken);
