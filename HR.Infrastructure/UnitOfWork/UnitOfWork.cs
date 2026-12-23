@@ -57,7 +57,7 @@ namespace HR.Infrastructure.UnitOfWork
             _dbContext = dbContext;
             _mediator = mediator;
         }
-        public async Task<int> SaveChangesAsync()
+        public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             var entitiesWithEvents = _dbContext.ChangeTracker.Entries<BaseEntity>()
                                                              .Select(e => e.Entity)
@@ -69,7 +69,7 @@ namespace HR.Infrastructure.UnitOfWork
 
             entitiesWithEvents.ForEach(e => e.ClearDomainEvents());
 
-            var result = await _dbContext.SaveChangesAsync();
+            var result = await _dbContext.SaveChangesAsync(cancellationToken);
 
             foreach(var domianEvent in domainEvents)
             {

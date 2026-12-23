@@ -17,6 +17,6 @@ namespace HR.Domain.UnitOfWork
         public IShiftRepository _ShiftRepository { get; }
         public ITrainingRepository _TrainingRepository { get; }
         public IEmployeeLeaveBalanceRepository _EmployeeLeaveBalanceRepository { get; }
-        Task<int> SaveChangesAsync();
+        Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

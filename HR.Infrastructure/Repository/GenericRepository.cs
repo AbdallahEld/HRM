@@ -44,13 +44,15 @@ namespace HR.Infrastructure.Repository
 
             return await query.ToListAsync();
         }
-        public async Task<T?> GetByIdAsync(int id)
+        public async Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
-            return await _dbSet.FindAsync(id);
+            return await _dbSet.FindAsync(new Object[] { id }, cancellationToken);
         }
-        public async Task<IReadOnlyList<T>> FindAsync(Expression<Func<T, bool>> predicate)
+        public async Task<IReadOnlyList<T>> FindAsync(
+            Expression<Func<T, bool>> predicate,
+            CancellationToken cancellationToken = default)
         {
-            return await _dbSet.Where(predicate).AsNoTracking().ToListAsync();
+            return await _dbSet.Where(predicate).AsNoTracking().ToListAsync(cancellationToken);
         }
 
         public async Task<T?> GetAsync(

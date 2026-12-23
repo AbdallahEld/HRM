@@ -17,7 +17,7 @@ namespace HR.Application.Features.Departments.Commands.DeleteDepartment
                 throw new NotFoundException($"Department with Id = {request.Id} not Found");
             }
 
-            var subDepartments = await unitOfWork._DepartmentRepository.FindAsync(d => d.ParentDepartmentId == request.Id);
+            var subDepartments = await unitOfWork._DepartmentRepository.FindAsync(d => d.ParentDepartmentId == request.Id, cancellationToken);
 
             if (subDepartments.Any())
             {
@@ -39,7 +39,7 @@ namespace HR.Application.Features.Departments.Commands.DeleteDepartment
             var deletedDepartmentId = department.Id;
 
             unitOfWork._DepartmentRepository.DeleteAsync(department);
-            await unitOfWork.SaveChangesAsync();
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return ApiResponse<int>.SuccessResponse(deletedDepartmentId, $"department with Id: {deletedDepartmentId} deleted successfully");
         }
     }

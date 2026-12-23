@@ -11,8 +11,10 @@ namespace HR.Domain.Repository
             bool trackChanges = false,
             params Expression<Func<T, object>>[] includes
             );
-        Task<T?> GetByIdAsync(int id);
-        Task<IReadOnlyList<T>> FindAsync(Expression<Func<T, bool>> predicate);
+        Task<T?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<T>> FindAsync(
+            Expression<Func<T, bool>> predicate,
+            CancellationToken cancellationToken = default);
         Task<T?> GetAsync(
             Expression<Func<T, bool>> filter,
             bool trackChanges = false,
