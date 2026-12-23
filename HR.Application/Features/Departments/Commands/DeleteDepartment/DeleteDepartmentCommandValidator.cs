@@ -7,7 +7,7 @@ namespace HR.Application.Features.Departments.Commands.DeleteDepartment
         public DeleteDepartmentCommandValidator()
         {
             RuleFor(x => x.Id)
-                .NotEqual(0).WithMessage("Department id cannot be 0.");
+                .GreaterThan(0).WithMessage("Department id cannot be 0 or less.");
         }
     }
 }

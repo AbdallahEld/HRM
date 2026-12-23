@@ -10,7 +10,7 @@ namespace HR.Application.Features.Departments.Commands.DeleteDepartment
     {
         public async Task<ApiResponse<int>> Handle(DeleteDepartmentCommand request, CancellationToken cancellationToken)
         {
-            var department = await unitOfWork._DepartmentRepository.GetByIdAsync(request.Id);
+            var department = await unitOfWork._DepartmentRepository.GetByIdAsync(request.Id, cancellationToken);
 
             if (department == null)
             {
@@ -27,7 +27,7 @@ namespace HR.Application.Features.Departments.Commands.DeleteDepartment
             }
 
             var employees = await unitOfWork._EmployeeRepository
-                .FindAsync(e => e.DepartmentId == request.Id);
+                .FindAsync(e => e.DepartmentId == request.Id, cancellationToken);
 
             if (employees.Any())
             {

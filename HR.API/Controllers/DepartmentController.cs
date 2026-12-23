@@ -71,8 +71,13 @@ namespace HR.API.Controllers
         [Authorize(Roles = "SystemAdmin")]
         public async Task<IActionResult> Delete([FromRoute] int id)
         {
-            await mediator.Send(new DeleteDepartmentCommand(id));
-            return NoContent();
+            var response = await mediator.Send(new DeleteDepartmentCommand(id));
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
         }
     }
 }
