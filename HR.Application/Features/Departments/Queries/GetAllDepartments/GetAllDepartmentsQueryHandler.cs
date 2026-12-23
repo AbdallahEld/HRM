@@ -6,9 +6,9 @@ using MediatR;
 namespace HR.Application.Features.Departments.Queries.GetAllDepartments
 {
     public class GetAllDepartmentsQueryHandler(
-        IUnitOfWork unitOfWork) : IRequestHandler<GetAllDepartmentsQuery, ApiResponse<IEnumerable<DepartmentReadDTO>>>
+        IUnitOfWork unitOfWork) : IRequestHandler<GetAllDepartmentsQuery, ApiResponse<IReadOnlyList<DepartmentReadDTO>>>
     {
-        public async Task<ApiResponse<IEnumerable<DepartmentReadDTO>>> Handle(GetAllDepartmentsQuery request, CancellationToken cancellationToken)
+        public async Task<ApiResponse<IReadOnlyList<DepartmentReadDTO>>> Handle(GetAllDepartmentsQuery request, CancellationToken cancellationToken)
         {
             var departments = await unitOfWork._DepartmentRepository.GetAllAsync();
 
@@ -20,9 +20,9 @@ namespace HR.Application.Features.Departments.Queries.GetAllDepartments
                 CostCenter = d.CostCenter,
                 ParentDepartmentId = d.ParentDepartmentId,
                 ManagerId = d.ManagerId
-            });
+            }).ToList();
 
-            return ApiResponse<IEnumerable<DepartmentReadDTO>>.SuccessResponse(departmentReadDTOs, "Departments retrieved successfully");
+            return ApiResponse<IReadOnlyList<DepartmentReadDTO>>.SuccessResponse(departmentReadDTOs, "Departments retrieved successfully");
         }
     }
 }

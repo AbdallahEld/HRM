@@ -4,7 +4,7 @@ using MediatR;
 
 namespace HR.Application.Features.Departments.Queries.GetAllDepartments
 {
-    public class GetAllDepartmentsQuery : IRequest<ApiResponse<IEnumerable<DepartmentReadDTO>>>
+    public class GetAllDepartmentsQuery : IRequest<ApiResponse<IReadOnlyList<DepartmentReadDTO>>>
     {
     }
 }
