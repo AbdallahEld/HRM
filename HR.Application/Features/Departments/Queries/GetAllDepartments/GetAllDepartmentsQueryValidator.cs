@@ -1,11 +1,11 @@
-﻿using FluentValidation;
+using FluentValidation;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
 namespace HR.Application.Features.Departments.Queries.GetAllDepartments
 {
-    internal class GetAllDepartmentsQueryValidator : AbstractValidator<GetAllDepartmentsQuery>
+    public class GetAllDepartmentsQueryValidator : AbstractValidator<GetAllDepartmentsQuery>
     {
         private static readonly string[] AllowedSortColumns = { "Id", "Name", "CostCenter", "HeadCount" };
 
