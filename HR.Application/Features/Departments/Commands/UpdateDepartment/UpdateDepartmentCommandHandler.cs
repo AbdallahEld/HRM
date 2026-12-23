@@ -1,4 +1,6 @@
-﻿using HR.Application.Features.Departments.Services;
+﻿using HR.Application.ExceptionHandling.Exceptions;
+using HR.Application.Features.Departments.Services.DepartmentCapacityValidator;
+using HR.Application.Features.Departments.Services.DepartmentHierarchyValidator;
 using HR.Application.Shared;
 using HR.Domain.UnitOfWork;
 using MediatR;
@@ -7,7 +9,8 @@ namespace HR.Application.Features.Departments.Commands.UpdateDepartment
 {
     public class UpdateDepartmentCommandHandler (
         IUnitOfWork unitOfWork,
-        IDepartmentCapacityChecker capacityChecker) : IRequestHandler<UpdateDepartmentCommand, ApiResponse<int>>
+        IDepartmentCapacityValidator capacityValidator,
+        IDepartmentHierarchyValidator hierarchyValidator) : IRequestHandler<UpdateDepartmentCommand, ApiResponse<int>>
     {
         public async Task<ApiResponse<int>> Handle(UpdateDepartmentCommand request, CancellationToken cancellationToken)
         {
@@ -15,17 +18,21 @@ namespace HR.Application.Features.Departments.Commands.UpdateDepartment
             
             if (department == null)
             {
-                throw new Exception($"Department With Id = {request.Id} is not Found");
+                throw new NotFoundException($"Department With Id = {request.Id} is not Found");
             }
 
             if (request.ParentDepartmentId.HasValue)
             {
-                var childResult = await capacityChecker.ValidateChildCapacityAsync(request.ParentDepartmentId.Value, request.HeadCount, request.Id);
+                var cycleResult = await hierarchyValidator.ValidateNoCycleAsync(request.Id, request.ParentDepartmentId.Value);
+                if (!cycleResult.Success)
+                    return cycleResult;
+
+                var childResult = await capacityValidator.ValidateChildCapacityAsync(request.ParentDepartmentId.Value, request.HeadCount, request.Id);
                 if (!childResult.Success)
                     return childResult;
             }
 
-            var parentResult = await capacityChecker.ValidateParentCapacityAsync(request.Id, request.HeadCount);
+            var parentResult = await capacityValidator.ValidateParentCapacityAsync(request.Id, request.HeadCount);
             if(!parentResult.Success)
                 return parentResult;
 

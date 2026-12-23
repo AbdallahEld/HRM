@@ -1,4 +1,4 @@
-﻿using HR.Application.Features.Departments.Services;
+﻿using HR.Application.Features.Departments.Services.DepartmentCapacityValidator;
 using HR.Application.Shared;
 using HR.Domain.Data.Entities;
 using HR.Domain.UnitOfWork;
@@ -8,7 +8,7 @@ namespace HR.Application.Features.Departments.Commands.CreateDepartment
 {
     public class CreateDepartmentCommandHandler(
         IUnitOfWork unitOfWork,
-        IDepartmentCapacityChecker capacityChecker) : IRequestHandler<CreateDepartmentCommand, ApiResponse<int>>
+        IDepartmentCapacityValidator capacityChecker) : IRequestHandler<CreateDepartmentCommand, ApiResponse<int>>
     {
         public async Task<ApiResponse<int>> Handle(CreateDepartmentCommand request, CancellationToken cancellationToken)
         {

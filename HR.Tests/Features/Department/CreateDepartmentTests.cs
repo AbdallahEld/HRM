@@ -1,5 +1,5 @@
 using HR.Application.Features.Departments.Commands.CreateDepartment;
-using HR.Application.Features.Departments.Services;
+using HR.Application.Features.Departments.Services.DepartmentCapacityValidator;
 using HR.Application.Shared;
 using HR.Domain.UnitOfWork;
 using Moq;
@@ -16,11 +16,11 @@ namespace HR.Tests.Features.Department
         private static (
             CreateDepartmentCommandHandler Handler,
             Mock<IUnitOfWork> UnitOfWorkMock,
-            Mock<IDepartmentCapacityChecker> CapacityCheckerMock
+            Mock<IDepartmentCapacityValidator> CapacityCheckerMock
         ) CreateHandlerScenario(ApiResponse<int>? capacityCheckResult = null)
         {
             var unitOfWorkMock = new Mock<IUnitOfWork>();
-            var capacityCheckerMock = new Mock<IDepartmentCapacityChecker>();
+            var capacityCheckerMock = new Mock<IDepartmentCapacityValidator>();
 
             unitOfWorkMock
                 .Setup(u => u._DepartmentRepository.AddAsync(It.IsAny<DepartmentEntity>()))
@@ -48,7 +48,7 @@ namespace HR.Tests.Features.Department
         }
 
         private static (
-            DepartmentCapacityChecker Checker,
+            DepartmentCapacityValidator Checker,
             Mock<IUnitOfWork> UnitOfWorkMock
         ) CreateCapacityCheckerScenario(
             int parentId,
@@ -66,7 +66,7 @@ namespace HR.Tests.Features.Department
                     It.IsAny<Expression<Func<DepartmentEntity, bool>>>()))
                 .ReturnsAsync(existingChildren ?? new List<DepartmentEntity>());
 
-            var checker = new DepartmentCapacityChecker(unitOfWorkMock.Object);
+            var checker = new DepartmentCapacityValidator(unitOfWorkMock.Object);
 
             return (checker, unitOfWorkMock);
         }

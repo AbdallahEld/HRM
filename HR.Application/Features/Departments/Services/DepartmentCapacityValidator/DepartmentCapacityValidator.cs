@@ -2,13 +2,13 @@
 using HR.Domain.UnitOfWork;
 
 
-namespace HR.Application.Features.Departments.Services
+namespace HR.Application.Features.Departments.Services.DepartmentCapacityValidator
 {
-    public class DepartmentCapacityChecker : IDepartmentCapacityChecker
+    public class DepartmentCapacityValidator : IDepartmentCapacityValidator
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public DepartmentCapacityChecker(IUnitOfWork unitOfWork)
+        public DepartmentCapacityValidator(IUnitOfWork unitOfWork)
         {
             _unitOfWork = unitOfWork;
         }

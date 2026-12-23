@@ -14,7 +14,7 @@ namespace HR.Domain.Data.Configuration
 
             builder.Property(d => d.CostCenter)
                    .IsRequired()
-                   .HasMaxLength(20);
+                   .HasMaxLength(30);
 
             builder.HasIndex(d => d.Name)
                    .IsUnique();

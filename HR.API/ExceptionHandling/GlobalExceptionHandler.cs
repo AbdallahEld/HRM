@@ -1,4 +1,5 @@
-﻿using HR.Application.Shared;
+﻿using HR.API.ExceptionHandling.Exceptions;
+using HR.Application.Shared;
 using Microsoft.AspNetCore.Diagnostics;
 using Serilog.Core;
 
@@ -27,6 +28,24 @@ namespace HR.API.ExceptionHandling
 
                 httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
                 var response = ApiResponse<object>.FailureResponse(errors, "Validation failed");
+
+                await httpContext.Response.WriteAsJsonAsync(response, cancellationToken);
+                return true;
+            }
+
+            if (exception is NotFoundException notFoundException)
+            {
+                logger.LogWarning(
+                    "Resource not found for {Method} {Path}. TraceId: {TraceId}. Message: {Message}",
+                    httpContext.Request.Method,
+                    httpContext.Request.Path,
+                    traceId,
+                    notFoundException.Message);
+
+                httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+                var response = ApiResponse<object>.FailureResponse(
+                    new List<string> { notFoundException.Message },
+                    "Resource not found");
 
                 await httpContext.Response.WriteAsJsonAsync(response, cancellationToken);
                 return true;
