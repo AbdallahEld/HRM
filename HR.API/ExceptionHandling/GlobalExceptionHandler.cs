@@ -1,4 +1,4 @@
-﻿using HR.API.ExceptionHandling.Exceptions;
+﻿using HR.Application.ExceptionHandling.Exceptions;
 using HR.Application.Shared;
 using Microsoft.AspNetCore.Diagnostics;
 using Serilog.Core;
