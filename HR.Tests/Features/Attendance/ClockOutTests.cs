@@ -148,11 +148,13 @@ namespace HR.Tests.Features.Attendance
                 .Setup(uo => uo._AttendanceRepository.GetAsync(
                     It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>>(),
                     It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>(),
                     It.IsAny<Expression<Func<HR.Domain.Data.Entities.Attendance, object>>[]>()))
                 .Callback<
                     Expression<Func<HR.Domain.Data.Entities.Attendance, bool>>,
                     bool,
-                    Expression<Func<HR.Domain.Data.Entities.Attendance, object>>[]>((expr, _, _) => capturedPredicate = expr)
+                    CancellationToken,
+                    Expression<Func<HR.Domain.Data.Entities.Attendance, object>>[]>((expr, _, _, _) => capturedPredicate = expr)
                 .ReturnsAsync(CreateAttendanceWithDefaultTimeIn(fixedTime));
 
             await scenario.Handler.Handle(CreateRequest(), CancellationToken.None);
