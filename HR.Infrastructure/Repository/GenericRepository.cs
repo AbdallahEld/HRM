@@ -99,6 +99,7 @@ namespace HR.Infrastructure.Repository
         public async Task<T?> GetAsync(
             Expression<Func<T, bool>> filter,
             bool trackChanges = false,
+            CancellationToken cancellationToken = default,
             params Expression<Func<T, object>>[] includes)
         {
             IQueryable<T> query = _dbSet;
@@ -111,7 +112,7 @@ namespace HR.Infrastructure.Repository
                 query = query.Include(include);
             }
 
-            return await query.FirstOrDefaultAsync(filter);
+            return await query.FirstOrDefaultAsync(filter, cancellationToken);
         }
 
         public async Task AddAsync(T entity)

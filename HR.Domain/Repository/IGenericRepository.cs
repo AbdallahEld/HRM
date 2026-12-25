@@ -30,6 +30,7 @@ namespace HR.Domain.Repository
         Task<T?> GetAsync(
             Expression<Func<T, bool>> filter,
             bool trackChanges = false,
+            CancellationToken cancellationToken = default,
             params Expression<Func<T, object>>[] includes);
 
         Task AddAsync(T entity);
