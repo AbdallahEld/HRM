@@ -41,9 +41,9 @@ namespace HR.API.Controllers
 
         [HttpPost]
         [Authorize(Roles = "SystemAdmin")]
-        public async Task<IActionResult> Create([FromBody] CreateDepartmentCommand command)
+        public async Task<IActionResult> Create([FromBody] CreateDepartmentCommand command, CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(command);
+            var response = await mediator.Send(command, cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);

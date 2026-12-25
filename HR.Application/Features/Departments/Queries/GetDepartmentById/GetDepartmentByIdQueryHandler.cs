@@ -10,7 +10,7 @@ namespace HR.Application.Features.Departments.Queries.GetDepartmentById
     {
         public async Task<ApiResponse<DepartmentReadDTO>> Handle(GetDepartmentByIdQuery request, CancellationToken cancellationToken)
         {
-            var department = await unitOfWork._DepartmentRepository.GetByIdAsync(request.Id);
+            var department = await unitOfWork._DepartmentRepository.GetByIdAsync(request.Id, cancellationToken);
             if (department == null)
             {
                 List<string> errors = new List<string> { $"Department with ID {request.Id} not found." };
