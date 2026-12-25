@@ -1,4 +1,4 @@
-﻿using HR.Application.Common.Constants;
+using HR.Application.Common.Constants;
 using HR.Application.Common.Interfaces;
 using HR.Application.Shared;
 using HR.Domain.Data.Entities.Identity;
@@ -34,7 +34,7 @@ namespace HR.Application.Features.Employee.Commands.PromoteToDepartmentManager
             if (department.ManagerId == employee.Id)
                 return ApiResponse<int>.FailureResponse(new List<string> { "This employee is already the manager of their department." });
 
-            var alreadyManagedDept = await unitOfWork._DepartmentRepository.GetAsync(d => d.ManagerId == employee.Id && d.Id == department.Id, trackChanges: false, cancellationToken: cancellationToken);
+            var alreadyManagedDept = await unitOfWork._DepartmentRepository.GetAsync(d => d.ManagerId == employee.Id && d.Id != department.Id, trackChanges: false, cancellationToken: cancellationToken);
 
             if (alreadyManagedDept != null)
                 return ApiResponse<int>.FailureResponse(new List<string> { "This employee already manages another department." });
@@ -70,15 +70,13 @@ namespace HR.Application.Features.Employee.Commands.PromoteToDepartmentManager
                         await unitOfWork.RollbackTransactionAsync(cancellationToken);
                         return ApiResponse<int>.FailureResponse(removeRoleResult.Errors, removeRoleResult.Message);
                     }
+                }
 
-                    var addRoleResult = await userRoleService.AddRoleByEmployeeIdAsync(employee.Id, SystemRoles.DepartmentHead, cancellationToken);
-                    if (!addRoleResult.Success)
-                    {
-                        await unitOfWork.RollbackTransactionAsync(cancellationToken);
-                        return ApiResponse<int>.FailureResponse(addRoleResult.Errors, removeRoleResult.Message);
-                    }
-
-
+                var addRoleResult = await userRoleService.AddRoleByEmployeeIdAsync(employee.Id, SystemRoles.DepartmentHead, cancellationToken);
+                if (!addRoleResult.Success)
+                {
+                    await unitOfWork.RollbackTransactionAsync(cancellationToken);
+                    return ApiResponse<int>.FailureResponse(addRoleResult.Errors, addRoleResult.Message);
                 }
                 await unitOfWork.CommitTransactionAsync(cancellationToken);
 

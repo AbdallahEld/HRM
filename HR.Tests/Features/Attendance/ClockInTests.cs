@@ -1,4 +1,4 @@
-﻿using HR.Application.Features.Attendance.Commands.ClockIn;
+using HR.Application.Features.Attendance.Commands.ClockIn;
 using HR.Application.Features.Attendance.Services;
 using HR.Domain.Data.Entities;
 using HR.Domain.UnitOfWork;
@@ -8,6 +8,8 @@ using System.Reflection.Metadata;
 
 namespace HR.Tests.Features.Attendance
 {
+    using Employee = HR.Domain.Data.Entities.Employee;
+
     public class ClockInTests
     {
         [Fact]
