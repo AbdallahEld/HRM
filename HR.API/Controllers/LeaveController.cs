@@ -15,13 +15,14 @@ namespace HR.API.Controllers
     {
         [HttpGet]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<IActionResult> GetAllLeaveRequests([FromQuery] GetAllLeaveRequestsQuery query)
+        public async Task<IActionResult> GetAllLeaveRequests([FromQuery] GetAllLeaveRequestsQuery query, CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(query);
+            var response = await mediator.Send(query, cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);
             }
+
             return Ok(response);
         }
 

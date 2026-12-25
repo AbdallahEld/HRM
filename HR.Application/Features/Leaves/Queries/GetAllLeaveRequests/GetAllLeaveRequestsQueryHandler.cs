@@ -3,21 +3,41 @@ using HR.Application.Shared;
 using HR.Domain.UnitOfWork;
 using MediatR;
 using System.Linq.Expressions;
+using LeaveEntity = HR.Domain.Data.Entities.Leave;
 
 namespace HR.Application.Features.Leaves.Queries.GetAllLeaveRequests
 {
     public class GetAllLeaveRequestsQueryHandler (
-        IUnitOfWork unitOfWork ) : IRequestHandler<GetAllLeaveRequestsQuery, ApiResponse<IEnumerable<LeavesReadDTO>>>
+        IUnitOfWork unitOfWork ) : IRequestHandler<GetAllLeaveRequestsQuery, ApiResponse<PagedResult<LeavesReadDTO>>>
     {
-        public async Task<ApiResponse<IEnumerable<LeavesReadDTO>>> Handle(GetAllLeaveRequestsQuery request, CancellationToken cancellationToken)
+        public async Task<ApiResponse<PagedResult<LeavesReadDTO>>> Handle(GetAllLeaveRequestsQuery request, CancellationToken cancellationToken)
         {
-            var leaves = await unitOfWork._LeaveRepository.GetAllAsync(includes: new Expression<Func<HR.Domain.Data.Entities.Leave, object>>[]
-            {
-                l => l.Employee,
-                l => l.LeaveType
-            });
+            var search = request.SearchTerm?.Trim();
 
-            var leavesDTO = leaves.Select(l => new LeavesReadDTO
+            Expression<Func<LeaveEntity, bool>> filter = l =>
+                (string.IsNullOrEmpty(search) ||
+                    l.Employee.FirstName.Contains(search) ||
+                    l.Employee.LastName.Contains(search) ||
+                    l.LeaveType.Name.Contains(search)) &&
+                (!request.Status.HasValue || l.Status == request.Status.Value) &&
+                (!request.EmployeeId.HasValue || l.EmployeeId == request.EmployeeId.Value) &&
+                (!request.LeaveTypeId.HasValue || l.LeaveTypeId == request.LeaveTypeId.Value);
+
+            var (leaves, totalCount) = await unitOfWork._LeaveRepository.GetPagedAsync(
+                pageNumber: request.PageNumber,
+                pageSize: request.PageSize,
+                filter: filter,
+                sortBy: request.SortBy,
+                isDescending: request.IsDescending,
+                trackChanges: false,
+                cancellationToken: cancellationToken,
+                includes: new Expression<Func<LeaveEntity, object>>[]
+                {
+                    l => l.Employee,
+                    l => l.LeaveType
+                });
+
+            var items = leaves.Select(l => new LeavesReadDTO
             {
                 Id = l.Id,
                 EmployeeId = l.EmployeeId,
@@ -27,10 +47,19 @@ namespace HR.Application.Features.Leaves.Queries.GetAllLeaveRequests
                 EndDate = l.EndDate,
                 Status = l.Status,
                 TotalWorkingDays = l.TotalDays
-            });
+            }).ToList();
 
-            return ApiResponse<IEnumerable
-                <LeavesReadDTO>>.SuccessResponse(leavesDTO);
+            var pagedResult = new PagedResult<LeavesReadDTO>
+            {
+                Items = items,
+                PageNumber = request.PageNumber,
+                PageSize = request.PageSize,
+                TotalCount = totalCount
+            };
+
+            return ApiResponse<PagedResult<LeavesReadDTO>>.SuccessResponse(
+                pagedResult,
+                "Leave requests retrieved successfully");
         }
     }
 }
