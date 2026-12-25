@@ -16,10 +16,15 @@ namespace HR.API.Controllers
     {
         [HttpGet]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<ActionResult> GetAll([FromQuery] GetAllEmployeesQuery query)
+        public async Task<ActionResult> GetAll([FromQuery] GetAllEmployeesQuery query, CancellationToken cancellationToken)
         {
-            var employees = await mediator.Send(query);
-            return Ok(ApiResponse<IEnumerable<EmployeeReadDTO>>.SuccessResponse(employees, "Employees retrieved successfully"));
+            var response = await mediator.Send(query, cancellationToken);
+            if(!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
         }
         [HttpGet("{id:int}")]
         [Authorize(Roles = "HRManager,SystemAdmin,Employee")]
