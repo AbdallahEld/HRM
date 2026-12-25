@@ -31,15 +31,14 @@ namespace HR.API.Controllers
 
         [HttpPost("promote/{id:int}")]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<ActionResult> PromoteToDepartmentManager([FromRoute] int id)
+        public async Task<ActionResult> PromoteToDepartmentManager([FromRoute] int id, CancellationToken cancellationToken)
         {
-            var command = new PromoteToDepartmentManagerCommand();
-            command.EmployeeId = id;
-            var result = await mediator.Send(command);
+            var command = new PromoteToDepartmentManagerCommand { EmployeeId = id };
+            var result = await mediator.Send(command, cancellationToken);
             if (result.Success)
                 return Ok(result);
-            else
-                return BadRequest(result);
+            
+            return BadRequest(result);
         }
     }
 }

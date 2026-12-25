@@ -1,4 +1,6 @@
-﻿using HR.Application.Shared;
+﻿using HR.Application.Common.Constants;
+using HR.Application.Common.Interfaces;
+using HR.Application.Shared;
 using HR.Domain.Data.Entities.Identity;
 using HR.Domain.UnitOfWork;
 using MediatR;
@@ -9,18 +11,22 @@ namespace HR.Application.Features.Employee.Commands.PromoteToDepartmentManager
 {
     public class PromoteToDepartmentManagerCommandHandler(
         IUnitOfWork unitOfWork,
-        UserManager<User> userManager) : IRequestHandler<PromoteToDepartmentManagerCommand, ApiResponse<int>>
+        IUserRoleService userRoleService) : IRequestHandler<PromoteToDepartmentManagerCommand, ApiResponse<int>>
     {
         public async Task<ApiResponse<int>> Handle(PromoteToDepartmentManagerCommand request, CancellationToken cancellationToken)
         {
             var employee = await unitOfWork._EmployeeRepository
-                .GetAsync(e => e.Id == request.EmployeeId);
+                 .GetAsync(e => e.Id == request.EmployeeId, trackChanges: false, cancellationToken: cancellationToken);
 
             if (employee == null)
+            {
                 return ApiResponse<int>.FailureResponse(new List<string> { "Employee not found." });
+            }
 
-            var department = await unitOfWork._DepartmentRepository
-                .GetAsync(d => d.Id == employee.DepartmentId);
+            if (employee.EmploymentStatus == Domain.Data.Entities.Enums.EmploymentStatus.Terminated)
+                return ApiResponse<int>.FailureResponse(new List<string> { "Terminated employees cannot be promoted to department manager." });
+
+            var department = await unitOfWork._DepartmentRepository.GetAsync(d => d.Id == employee.DepartmentId, trackChanges: false, cancellationToken: cancellationToken);
 
             if (department == null)
                 return ApiResponse<int>.FailureResponse(new List<string> { "Employee is not assigned to a valid department." });
@@ -28,46 +34,61 @@ namespace HR.Application.Features.Employee.Commands.PromoteToDepartmentManager
             if (department.ManagerId == employee.Id)
                 return ApiResponse<int>.FailureResponse(new List<string> { "This employee is already the manager of their department." });
 
+            var alreadyManagedDept = await unitOfWork._DepartmentRepository.GetAsync(d => d.ManagerId == employee.Id && d.Id == department.Id, trackChanges: false, cancellationToken: cancellationToken);
+
+            if (alreadyManagedDept != null)
+                return ApiResponse<int>.FailureResponse(new List<string> { "This employee already manages another department." });
+
             int? oldManagerId = department.ManagerId;
 
             int? upperManagerId = null;
             if (department.ParentDepartmentId.HasValue)
             {
-                var parentDept = await unitOfWork._DepartmentRepository
-                    .GetAsync(d => d.Id == department.ParentDepartmentId.Value);
+                var parentDept = await unitOfWork._DepartmentRepository.GetAsync(d => d.Id == department.ParentDepartmentId.Value, trackChanges: false, cancellationToken: cancellationToken);
                 upperManagerId = parentDept?.ManagerId;
             }
 
-            employee.ManagerId = upperManagerId;
-            department.ManagerId = employee.Id;
-
-            unitOfWork._DepartmentRepository.UpdateAsync(department);
-            unitOfWork._EmployeeRepository.UpdateAsync(employee);
-
-            await unitOfWork.SaveChangesAsync();
-
-            await unitOfWork._EmployeeRepository.AssignManagerToDepartmentEmployeesAsync(employee.DepartmentId, employee.Id);
-
-            if (oldManagerId.HasValue)
+            await unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
             {
-                var oldManagerUser = await userManager.Users
-                    .FirstOrDefaultAsync(u => u.EmployeeId == oldManagerId.Value, cancellationToken);
+                employee.ManagerId = upperManagerId;
+                department.ManagerId = employee.Id;
 
-                if (oldManagerUser != null && await userManager.IsInRoleAsync(oldManagerUser, "DepartmentHead"))
+                unitOfWork._DepartmentRepository.UpdateAsync(department);
+                unitOfWork._EmployeeRepository.UpdateAsync(employee);
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+
+                await unitOfWork._EmployeeRepository.AssignManagerToDepartmentEmployeesAsync(employee.DepartmentId, employee.Id, cancellationToken);
+
+                if (oldManagerId.HasValue)
                 {
-                    await userManager.RemoveFromRoleAsync(oldManagerUser, "DepartmentHead");
+                    var removeRoleResult = await userRoleService.RemoveRoleByEmployeeIdAsync(oldManagerId.Value, SystemRoles.DepartmentHead, cancellationToken);
+
+                    if (!removeRoleResult.Success)
+                    {
+                        await unitOfWork.RollbackTransactionAsync(cancellationToken);
+                        return ApiResponse<int>.FailureResponse(removeRoleResult.Errors, removeRoleResult.Message);
+                    }
+
+                    var addRoleResult = await userRoleService.AddRoleByEmployeeIdAsync(employee.Id, SystemRoles.DepartmentHead, cancellationToken);
+                    if (!addRoleResult.Success)
+                    {
+                        await unitOfWork.RollbackTransactionAsync(cancellationToken);
+                        return ApiResponse<int>.FailureResponse(addRoleResult.Errors, removeRoleResult.Message);
+                    }
+
+
                 }
+                await unitOfWork.CommitTransactionAsync(cancellationToken);
+
+                return ApiResponse<int>.SuccessResponse(employee.Id, $"Employee promoted to Manager of '{department.Name}' department successfully");
             }
-
-            var newManagerUser = await userManager.Users
-                .FirstOrDefaultAsync(u => u.EmployeeId == employee.Id, cancellationToken);
-
-            if (newManagerUser != null && !await userManager.IsInRoleAsync(newManagerUser, "DepartmentHead"))
+            catch
             {
-                await userManager.AddToRoleAsync(newManagerUser, "DepartmentHead");
+                await unitOfWork.RollbackTransactionAsync(cancellationToken);
+                throw;
             }
-
-            return ApiResponse<int>.SuccessResponse(employee.Id, $"Employee promoted to Manager of '{department.Name}' department successfully.");
         }
     }
 }
