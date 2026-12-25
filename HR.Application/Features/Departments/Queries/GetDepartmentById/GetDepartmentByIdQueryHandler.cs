@@ -1,5 +1,7 @@
-﻿using HR.Application.Features.Departments.DTOs;
+﻿using HR.Application.ExceptionHandling.Exceptions;
+using HR.Application.Features.Departments.DTOs;
 using HR.Application.Shared;
+using HR.Domain.Data.Entities;
 using HR.Domain.UnitOfWork;
 using MediatR;
 
@@ -10,11 +12,15 @@ namespace HR.Application.Features.Departments.Queries.GetDepartmentById
     {
         public async Task<ApiResponse<DepartmentReadDTO>> Handle(GetDepartmentByIdQuery request, CancellationToken cancellationToken)
         {
-            var department = await unitOfWork._DepartmentRepository.GetByIdAsync(request.Id, cancellationToken);
+            var department = await unitOfWork._DepartmentRepository.GetAsync(
+                filter: d => d.Id == request.Id,
+                trackChanges: false,
+                cancellationToken: cancellationToken);
+
+
             if (department == null)
             {
-                List<string> errors = new List<string> { $"Department with ID {request.Id} not found." };
-                return ApiResponse<DepartmentReadDTO>.FailureResponse(errors);
+                throw new NotFoundException(nameof(Department), request.Id);
             }
 
             var departmentReadDTO = new DepartmentReadDTO
