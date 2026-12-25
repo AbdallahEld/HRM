@@ -1,6 +1,7 @@
 ﻿using HR.Application.Common.Interfaces;
 using HR.Domain.Repository;
 using HR.Domain.UnitOfWork;
+using HR.Infrastructure.Identity;
 using HR.Infrastructure.Identity.JWT;
 using HR.Infrastructure.Persistance;
 using HR.Infrastructure.Repository;
@@ -37,6 +38,7 @@ namespace HR.Infrastructure.Extensions
             services.AddScoped<IEmployeeLeaveBalanceRepository, EmployeeLeaveBalanceRepository>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IUnitOfWork, UnitOfWork.UnitOfWork>();
+            services.AddScoped<IUserRoleService, UserRoleService>();
         }
     }
 }
