@@ -47,15 +47,15 @@ namespace HR.API.Controllers
 
         [HttpPatch("approve/{leaveId}")]
         [Authorize(Roles = "DepartmentHead")]
-        public async Task<IActionResult> ApproveLeaveRequest([FromRoute] int leaveId)
+        public async Task<IActionResult> ApproveLeaveRequest([FromRoute] int leaveId, CancellationToken cancellationToken)
         {
             var departmentHeadIdClaim = User.FindFirst("EmployeeId")?.Value;
-            if (departmentHeadIdClaim == null)
+            if (!int.TryParse(departmentHeadIdClaim, out var managerId))
             {
                 return Unauthorized(new { Message = "Invalid Token: Deparment Manager With ID not found." });
             }
             
-            var response = await mediator.Send(new ApproveEmployeeLeaveCommand(leaveId, int.Parse(departmentHeadIdClaim)));
+            var response = await mediator.Send(new ApproveEmployeeLeaveCommand(leaveId, managerId), cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);
