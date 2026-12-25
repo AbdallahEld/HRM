@@ -1,18 +1,21 @@
-﻿using HR.Application.Features.Employee.DTOs;
+﻿using HR.Application.ExceptionHandling.Exceptions;
+using HR.Application.Features.Employee.DTOs;
+using HR.Application.Shared;
 using HR.Domain.UnitOfWork;
 using MediatR;
+using EmployeeEntity = HR.Domain.Data.Entities.Employee;
 
 namespace HR.Application.Features.Employee.Queries.GetEmployeeById
 {
     public class GetEmployeeByIdQueryHandler (
-        IUnitOfWork unitOfWork) : IRequestHandler<GetEmployeeByIdQuery, EmployeeReadDTO>
+        IUnitOfWork unitOfWork) : IRequestHandler<GetEmployeeByIdQuery, ApiResponse<EmployeeReadDTO>>
     {
-        public async Task<EmployeeReadDTO> Handle(GetEmployeeByIdQuery request, CancellationToken cancellationToken)
+        public async Task<ApiResponse<EmployeeReadDTO>> Handle(GetEmployeeByIdQuery request, CancellationToken cancellationToken)
         {
-            var employee = await unitOfWork._EmployeeRepository.GetByIdAsync(request.Id);
+            var employee = await unitOfWork._EmployeeRepository.GetAsync(e => e.Id == request.Id, trackChanges: false, cancellationToken);
             if (employee == null)
             {
-                throw new Exception($"Employee with Id {request.Id} not found.");
+                throw new NotFoundException(nameof(HR.Domain.Data.Entities.Employee), request.Id);
             }
 
             var employeeReadDTO = new EmployeeReadDTO()
@@ -37,7 +40,7 @@ namespace HR.Application.Features.Employee.Queries.GetEmployeeById
                 DefaultShiftId = employee.DefaultShiftId
             };
 
-            return employeeReadDTO;
+            return ApiResponse<EmployeeReadDTO>.SuccessResponse(employeeReadDTO, "Employee retrieved successfully");
         }
     }
 }
