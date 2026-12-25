@@ -3,11 +3,14 @@ using HR.Domain.Repository;
 using HR.Domain.UnitOfWork;
 using HR.Infrastructure.Persistance;
 using MediatR;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace HR.Infrastructure.UnitOfWork
 {
     public class UnitOfWork : IUnitOfWork
     {
+        private IDbContextTransaction? _currentTransaction;
+
         public IAttendanceRepository _AttendanceRepository { get; }
         public IDepartmentRepository _DepartmentRepository { get; }
         public IEmployeeDeductionsRepository _EmployeeDeductionsRepository { get; }
@@ -77,6 +80,34 @@ namespace HR.Infrastructure.UnitOfWork
             }
 
             return result;
+        }
+
+        public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
+        {
+            if (_currentTransaction != null)
+                return;
+
+            _currentTransaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        }
+
+        public async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
+        {
+            if (_currentTransaction == null)
+                return;
+
+            await _currentTransaction.CommitAsync(cancellationToken);
+            await _currentTransaction.DisposeAsync();
+            _currentTransaction = null;
+        }
+
+        public async Task RollbackTransactionAsync(CancellationToken cancellationToken = default)
+        {
+            if (_currentTransaction == null)
+                return;
+
+            await _currentTransaction.RollbackAsync(cancellationToken);
+            await _currentTransaction.DisposeAsync();
+            _currentTransaction = null;
         }
     }
 }
