@@ -1,20 +1,22 @@
 ﻿using HR.Application.Shared;
+using HR.Domain.Data.Entities.Enums;
 using HR.Domain.UnitOfWork;
 
 namespace HR.Application.Features.Leave.Services.ValidateLeaveBalance
 {
-    public class LeaveBalanceChecker : ILeaveBalanceChecker
+    public class LeaveBalanceChecker (
+        IUnitOfWork unitOfWork) : ILeaveBalanceChecker
     {
-        private readonly IUnitOfWork _unitOfWork;
-        public LeaveBalanceChecker(IUnitOfWork unitOfWork)
-        {
-            _unitOfWork = unitOfWork;
-        }
 
-        public async Task<ApiResponse<string>> ValidateLeaveBalanceAsync(int leaveTypeId, int requestedDays, int employeeId)
+        public async Task<ApiResponse<string>> ValidateLeaveBalanceAsync(int leaveTypeId, int requestedDays, int employeeId, int year, CancellationToken cancellationToken)
         {
-            var leaveBalance = await _unitOfWork._EmployeeLeaveBalanceRepository
-                .GetAsync(b => b.EmployeeId == employeeId && b.LeaveTypeId == leaveTypeId);
+            var leaveBalance = await unitOfWork._EmployeeLeaveBalanceRepository
+                .GetAsync(
+                filter:b => b.EmployeeId == employeeId 
+                         && b.LeaveTypeId == leaveTypeId
+                         && b.Year == year,
+                trackChanges: false,
+                cancellationToken);
 
             if (leaveBalance == null)
             {
@@ -24,7 +26,16 @@ namespace HR.Application.Features.Leave.Services.ValidateLeaveBalance
                 });
             }
 
-            var remainingBalance = leaveBalance.TotalAllocatedDays - leaveBalance.UsedDays;
+            var pendingLeaves = await unitOfWork._LeaveRepository.GetAllAsync(
+                filter: l => l.EmployeeId == employeeId
+                          && l.LeaveTypeId == leaveTypeId
+                          && l.Status == LeaveStatus.Pending
+                          && l.StartDate.Year == year,
+                trackChanges: false,
+                cancellationToken: cancellationToken);
+
+            var pendingDays = pendingLeaves.Sum(l => l.TotalDays);
+            var remainingBalance = leaveBalance.TotalAllocatedDays - leaveBalance.UsedDays - pendingDays;
 
             if (requestedDays > remainingBalance)
             {
