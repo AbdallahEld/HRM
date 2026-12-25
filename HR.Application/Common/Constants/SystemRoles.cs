@@ -1,4 +1,4 @@
-﻿namespace HR.API.Helper
+﻿namespace HR.Application.Common.Constants
 {
     public static class SystemRoles
     {

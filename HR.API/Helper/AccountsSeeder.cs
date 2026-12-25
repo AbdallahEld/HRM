@@ -1,4 +1,5 @@
-﻿using HR.Domain.Data.Entities.Identity;
+﻿using HR.Application.Common.Constants;
+using HR.Domain.Data.Entities.Identity;
 using Microsoft.AspNetCore.Identity;
 
 namespace HR.API.Helper
