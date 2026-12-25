@@ -1,19 +1,21 @@
 ﻿using HR.Application.Shared;
-using HR.Domain.Data.Entities.Enums;
 
 namespace HR.Application.Features.Leave.Services.ValidatePastDate
 {
-    public class PastDateChecker : IPastDateChecker
+    public class PastDateChecker(TimeProvider timeProvider) : IPastDateChecker
     {
-        public ApiResponse<string> ValidatePastDate(DateOnly startDate, string leaveStatus)
+        public ApiResponse<string> ValidatePastDate(DateOnly startDate, string leaveTypeName)
         {
-            if (startDate < DateOnly.FromDateTime(DateTime.Now) && leaveStatus != "Sick Leave")
+            var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+
+            if (startDate < today && !string.Equals(leaveTypeName, "Sick Leave", StringComparison.OrdinalIgnoreCase))
             {
                 return ApiResponse<string>.FailureResponse(new List<string>
                 {
                     "The requested leave start date is in the past and cannot be approved."
                 });
             }
+
             return ApiResponse<string>.SuccessResponse("Leave start date is valid.");
         }
     }
