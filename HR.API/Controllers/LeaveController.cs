@@ -66,17 +66,17 @@ namespace HR.API.Controllers
 
         [HttpPost("SubmitLeaveRequest")]
         [Authorize(Roles = "Employee")]
-        public async Task<IActionResult> SubmitLeaveRequest([FromBody] SubmitLeaveRequestCommand command)
+        public async Task<IActionResult> SubmitLeaveRequest([FromBody] SubmitLeaveRequestCommand command, CancellationToken cancellationToken)
         {
             var employeeIdClaim = User.FindFirst("EmployeeId")?.Value;
-            if (employeeIdClaim == null)
+            if (!int.TryParse(employeeIdClaim, out var employeeId))
             {
                 return Unauthorized(new { Message = "Invalid Token: Employee ID not found." });
             }
 
-            command.EmployeeId = int.Parse(employeeIdClaim);
+            command.EmployeeId = employeeId;
 
-            var response = await mediator.Send(command);
+            var response = await mediator.Send(command, cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);
