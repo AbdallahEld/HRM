@@ -38,6 +38,7 @@ namespace HR.Application.Extensions
             services.AddScoped<IPastDateChecker, PastDateChecker>();
             services.AddScoped<IClockService, ClockService>();
             services.AddScoped<IValidateActualManager, ValidateActualManager>();
+            services.AddSingleton(TimeProvider.System);
         }
     }
 }

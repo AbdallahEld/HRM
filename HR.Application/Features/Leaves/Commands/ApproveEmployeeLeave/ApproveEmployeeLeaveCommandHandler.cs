@@ -1,4 +1,5 @@
-﻿using HR.Application.Features.Leaves.Services.ValidateActualManager;
+﻿using HR.Application.ExceptionHandling.Exceptions;
+using HR.Application.Features.Leaves.Services.ValidateActualManager;
 using HR.Application.Shared;
 using HR.Domain.Data.Entities.Enums;
 using HR.Domain.Events.Employee;
@@ -10,17 +11,15 @@ namespace HR.Application.Features.Leaves.Commands.ApproveEmployeeLeave
     public class ApproveEmployeeLeaveCommandHandler (
         IUnitOfWork unitOfWork,
         IValidateActualManager validateActualManager,
-        IMediator mediator) : IRequestHandler<ApproveEmployeeLeaveCommand, ApiResponse<string>>
+        IMediator mediator,
+        TimeProvider timeProvider) : IRequestHandler<ApproveEmployeeLeaveCommand, ApiResponse<string>>
     {
         public async Task<ApiResponse<string>> Handle(ApproveEmployeeLeaveCommand request, CancellationToken cancellationToken)
         {
-            var leave = await unitOfWork._LeaveRepository.GetByIdAsync(request.LeaveId);
+            var leave = await unitOfWork._LeaveRepository.GetByIdAsync(request.LeaveId, cancellationToken);
             if (leave == null)
             {
-                return ApiResponse<string>.FailureResponse(new List<string>
-                {
-                    "Leave request not found."
-                });
+                throw new NotFoundException(nameof(HR.Domain.Data.Entities.Leave), request.LeaveId);
             }
 
             if (leave.Status != LeaveStatus.Pending)
@@ -31,20 +30,34 @@ namespace HR.Application.Features.Leaves.Commands.ApproveEmployeeLeave
                 });
             }
 
-            var valResult = await validateActualManager.ValidateManager(request.ManagerId, leave.EmployeeId);
+            var valResult = await validateActualManager.ValidateManager(request.ManagerId, leave.EmployeeId, cancellationToken);
             if (!valResult.Success)
             {
                 return valResult;
             }
 
-            leave.Status = LeaveStatus.Approved;
-            leave.ApprovedAt = DateOnly.FromDateTime(DateTime.UtcNow);
-            leave.ApproverId = request.ManagerId;
+            await unitOfWork.BeginTransactionAsync(cancellationToken);
 
-            unitOfWork._LeaveRepository.UpdateAsync(leave);
-            
-            await mediator.Publish(new EmployeeLeaveApproved(leave), cancellationToken);
-            return ApiResponse<string>.SuccessResponse("Leave request approved successfully.");
+            try
+            {
+                leave.Status = LeaveStatus.Approved;
+                leave.ApprovedAt = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+                leave.ApproverId = request.ManagerId;
+
+                unitOfWork._LeaveRepository.UpdateAsync(leave);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+
+                await mediator.Publish(new EmployeeLeaveApproved(leave), cancellationToken);
+
+                await unitOfWork.CommitTransactionAsync(cancellationToken);
+
+                return ApiResponse<string>.SuccessResponse("Leave request approved successfully.");
+            }
+            catch
+            {
+                await unitOfWork.RollbackTransactionAsync(cancellationToken);
+                throw;
+            }
         }
     }
 }
