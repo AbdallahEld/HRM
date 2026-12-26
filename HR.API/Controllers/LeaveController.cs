@@ -28,21 +28,22 @@ namespace HR.API.Controllers
 
         [HttpGet("getDeptLeaves")]
         [Authorize(Roles = "DepartmentHead")]
-        public async Task<IActionResult> GetDepartmentEmployeeLeaveRequests([FromQuery] GetDepartmentLeaveRequestsQuery query)
+        public async Task<IActionResult> GetDepartmentEmployeeLeaveRequests([FromQuery] GetDepartmentLeaveRequestsQuery query, CancellationToken cancellationToken)
         {
             var departmentHeadIdClaim = User.FindFirst("EmployeeId")?.Value;
-            if (departmentHeadIdClaim == null)
+            if (!int.TryParse(departmentHeadIdClaim, out var managerId))
             {
-                return Unauthorized(new { Message = "Invalid Token: Deparment Manager With ID not found." });
+                return Unauthorized(new { Message = "Invalid Token: Department Manager ID not found." });
             }
 
-            query.ManagerId = int.Parse(departmentHeadIdClaim);
-            
-            var response = await mediator.Send(query);
+            query.ManagerId = managerId;
+
+            var response = await mediator.Send(query, cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);
             }
+
             return Ok(response);
         }
 
