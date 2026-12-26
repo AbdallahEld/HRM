@@ -14,10 +14,11 @@ namespace HR.API.Controllers
     public class LeaveTypeController(
         IMediator mediator) : ControllerBase
     {
+        [Authorize(Roles = "HRManager,SystemAdmin")]
         [HttpGet]
-        public async Task<ActionResult> GetAll([FromQuery] GetAllLeaveTypesQuery query)
+        public async Task<ActionResult> GetAll([FromQuery] GetAllLeaveTypesQuery query, CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(query);
+            var response = await mediator.Send(query, cancellationToken);
             return Ok(response);
         }
 
