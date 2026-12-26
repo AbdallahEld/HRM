@@ -34,10 +34,10 @@ namespace HR.API.Controllers
 
         [HttpPost]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<IActionResult> Create([FromBody] CreateLocationCommand command)
+        public async Task<IActionResult> Create([FromBody] CreateLocationCommand command, CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(command);
-            if(!response.Success)
+            var response = await mediator.Send(command, cancellationToken);
+            if (!response.Success)
             {
                 return BadRequest(response);
             }
