@@ -1,4 +1,4 @@
-﻿using HR.Application.Features.Attendance.Commands.ClockOut;
+using HR.Application.Features.Attendance.Commands.ClockOut;
 using HR.Application.Features.Attendance.Services;
 using HR.Domain.Data.Entities;
 using HR.Domain.UnitOfWork;
@@ -7,6 +7,8 @@ using System.Linq.Expressions;
 
 namespace HR.Tests.Features.Attendance
 {
+    using Location = HR.Domain.Data.Entities.Location;
+
     public class ClockOutTests
     {
         private const int AttendanceId = 10;

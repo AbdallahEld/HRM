@@ -9,6 +9,7 @@ using System.Reflection.Metadata;
 namespace HR.Tests.Features.Attendance
 {
     using Employee = HR.Domain.Data.Entities.Employee;
+    using Location = HR.Domain.Data.Entities.Location;
 
     public class ClockInTests
     {
