@@ -36,9 +36,9 @@ namespace HR.API.Controllers
 
         [HttpPost]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<IActionResult> Create([FromBody] CreateLeaveTypeCommand command)
+        public async Task<IActionResult> Create([FromBody] CreateLeaveTypeCommand command, CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(command);
+            var response = await mediator.Send(command, cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);
