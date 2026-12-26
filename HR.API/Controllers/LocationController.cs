@@ -47,15 +47,12 @@ namespace HR.API.Controllers
 
         [HttpPatch("{id:int}")]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateLocationCommand command)
+        public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateLocationCommand command, CancellationToken cancellationToken)
         {
-            if (command.Id != id)
-            {
-                return BadRequest(ApiResponse<int>.FailureResponse(new List<string> { "Id in the route does not match Id in the body" }, "Invalid request"));
-            }
+            command.Id = id;
 
-            var response = await mediator.Send(command);
-            if(!response.Success)
+            var response = await mediator.Send(command, cancellationToken);
+            if (!response.Success)
             {
                 return BadRequest(response);
             }

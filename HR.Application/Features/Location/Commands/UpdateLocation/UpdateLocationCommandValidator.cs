@@ -1,4 +1,5 @@
-﻿using HR.Application.Features.Location.Commands.Shared;
+﻿using FluentValidation;
+using HR.Application.Features.Location.Commands.Shared;
 
 namespace HR.Application.Features.Location.Commands.UpdateLocation
 {
@@ -6,7 +7,9 @@ namespace HR.Application.Features.Location.Commands.UpdateLocation
     {
         public UpdateLocationCommandValidator()
         {
-            
+            RuleFor(x => x.Id)
+                .GreaterThan(0)
+                .WithMessage("Location ID must be greater than 0.");
         }
     }
 }

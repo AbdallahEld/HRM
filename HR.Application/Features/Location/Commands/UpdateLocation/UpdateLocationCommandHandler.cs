@@ -1,4 +1,5 @@
-﻿using HR.Application.Shared;
+﻿using HR.Application.ExceptionHandling.Exceptions;
+using HR.Application.Shared;
 using HR.Domain.UnitOfWork;
 using MediatR;
 
@@ -9,19 +10,19 @@ namespace HR.Application.Features.Location.Commands.UpdateLocation
     {
         public async Task<ApiResponse<int>> Handle(UpdateLocationCommand request, CancellationToken cancellationToken)
         {
-            var location = await unitOfWork._LocationRepository.GetByIdAsync(request.Id);
+            var location = await unitOfWork._LocationRepository.GetByIdAsync(request.Id, cancellationToken);
             if (location == null)
             {
-                throw new Exception($"Location with ID {request.Id} not found.");
+                throw new NotFoundException(nameof(Domain.Data.Entities.Location), request.Id);
             }
 
-            location.Address = request.Address;
             location.IsRemote = request.IsRemote;
-            location.Lat = request.Lat;
-            location.Long = request.Long;
+            location.Address = request.IsRemote ? null : request.Address?.Trim();
+            location.Lat = request.IsRemote ? null : request.Lat;
+            location.Long = request.IsRemote ? null : request.Long;
 
             unitOfWork._LocationRepository.UpdateAsync(location);
-            await unitOfWork.SaveChangesAsync();
+            await unitOfWork.SaveChangesAsync(cancellationToken);
 
             return ApiResponse<int>.SuccessResponse(location.Id, $"Location with Id: {location.Id} successfully updated");
         }
