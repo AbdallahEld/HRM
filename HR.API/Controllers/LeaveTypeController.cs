@@ -14,7 +14,7 @@ namespace HR.API.Controllers
     public class LeaveTypeController(
         IMediator mediator) : ControllerBase
     {
-        [Authorize(Roles = "HRManager,SystemAdmin")]
+        [Authorize]
         [HttpGet]
         public async Task<ActionResult> GetAll([FromQuery] GetAllLeaveTypesQuery query, CancellationToken cancellationToken)
         {
@@ -22,16 +22,11 @@ namespace HR.API.Controllers
             return Ok(response);
         }
 
+        [Authorize]
         [HttpGet("{id:int}")]
-        public async Task<ActionResult> GetById([FromRoute] int id)
+        public async Task<ActionResult> GetById([FromRoute] int id, CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(new GetLeaveTypeByIdQuery(id));
-
-            if (!response.Success)
-            {
-                return NotFound(response);
-            }
-
+            var response = await mediator.Send(new GetLeaveTypeByIdQuery(id), cancellationToken);
             return Ok(response);
         }
 

@@ -1,5 +1,7 @@
-﻿using HR.Application.Features.LeaveTypes.DTOs;
+﻿using HR.Application.ExceptionHandling.Exceptions;
+using HR.Application.Features.LeaveTypes.DTOs;
 using HR.Application.Shared;
+using HR.Domain.Data.Entities;
 using HR.Domain.UnitOfWork;
 using MediatR;
 
@@ -10,11 +12,14 @@ namespace HR.Application.Features.LeaveTypes.Queries.GetLeaveTypeById
     {
         public async Task<ApiResponse<LeaveTypeReadDTO>> Handle(GetLeaveTypeByIdQuery request, CancellationToken cancellationToken)
         {
-            var leaveType = await unitOfWork._LeaveTypeRepository.GetByIdAsync(request.Id);
+            var leaveType = await unitOfWork._LeaveTypeRepository.GetAsync(
+                lt => lt.Id == request.Id,
+                trackChanges: false,
+                cancellationToken: cancellationToken);
 
             if (leaveType == null)
             {
-                return ApiResponse<LeaveTypeReadDTO>.FailureResponse(new List<string> { "Leave type not found" }, "Leave type not found");
+                throw new NotFoundException(nameof(LeaveType), request.Id);
             }
 
             var leaveTypeDTO = new LeaveTypeReadDTO
@@ -27,7 +32,9 @@ namespace HR.Application.Features.LeaveTypes.Queries.GetLeaveTypeById
                 RequiresApproval = leaveType.RequiresApproval
             };
 
-            return ApiResponse<LeaveTypeReadDTO>.SuccessResponse(leaveTypeDTO, "Leave type retrieved successfully");
+            return ApiResponse<LeaveTypeReadDTO>.SuccessResponse(
+                leaveTypeDTO,
+                "Leave type retrieved successfully");
         }
     }
 }
