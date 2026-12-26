@@ -49,11 +49,11 @@ namespace HR.API.Controllers
 
         [HttpPatch("{id:int}")]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateLeaveTypeCommand command)
+        public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateLeaveTypeCommand command,CancellationToken cancellationToken)
         {
             command.Id = id;
 
-            var response = await mediator.Send(command);
+            var response = await mediator.Send(command, cancellationToken);
             if (!response.Success)
             {
                 return BadRequest(response);
