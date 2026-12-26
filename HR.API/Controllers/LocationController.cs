@@ -63,9 +63,14 @@ namespace HR.API.Controllers
         [HttpDelete("{id:int}")]
         [Authorize(Roles = "HRManager,SystemAdmin")]
 
-        public async Task<IActionResult> Delete([FromRoute] int id)
+        public async Task<IActionResult> Delete([FromRoute] int id, CancellationToken cancellationToken)
         {
-            await mediator.Send(new DeleteLocationCommand(id));
+            var response = await mediator.Send(new DeleteLocationCommand(id), cancellationToken);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return NoContent();
         }
     }
