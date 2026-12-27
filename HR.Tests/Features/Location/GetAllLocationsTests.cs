@@ -1,4 +1,4 @@
-﻿using HR.Application.Features.Location.DTOs;
+using HR.Application.Features.Location.DTOs;
 using HR.Application.Features.Location.Queries.GetAllLocations;
 using HR.Domain.UnitOfWork;
 using Moq;
