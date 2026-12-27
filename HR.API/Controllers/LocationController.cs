@@ -18,10 +18,10 @@ namespace HR.API.Controllers
     {
         [HttpGet]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<ActionResult> GetAll([FromQuery] GetAllLocationsQuery query)
+        public async Task<ActionResult> GetAll([FromQuery] GetAllLocationsQuery query, CancellationToken cancellationToken)
         {
-            var locations = await mediator.Send(query);
-            return Ok(ApiResponse<IEnumerable<LocationReadDTO>>.SuccessResponse(locations, "Locations retrieved successfully"));
+            var response = await mediator.Send(query, cancellationToken);
+            return Ok(response);
         }
 
         [HttpGet("{id:int}")]
