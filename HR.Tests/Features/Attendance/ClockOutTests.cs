@@ -8,6 +8,7 @@ using System.Linq.Expressions;
 namespace HR.Tests.Features.Attendance
 {
     using Location = HR.Domain.Data.Entities.Location;
+    using LocationShifts = HR.Domain.Data.Entities.LocationShifts;
 
     public class ClockOutTests
     {

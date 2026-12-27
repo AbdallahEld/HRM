@@ -9,6 +9,8 @@ using LocationEntity = HR.Domain.Data.Entities.Location;
 
 namespace HR.Tests.Features.Location
 {
+    using LocationShifts = HR.Domain.Data.Entities.LocationShifts;
+
     public class DeleteLocationTests
     {
         private const int LocationId = 5;

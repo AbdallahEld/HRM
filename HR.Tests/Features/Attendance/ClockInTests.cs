@@ -10,6 +10,7 @@ namespace HR.Tests.Features.Attendance
 {
     using Employee = HR.Domain.Data.Entities.Employee;
     using Location = HR.Domain.Data.Entities.Location;
+    using LocationShifts = HR.Domain.Data.Entities.LocationShifts;
 
     public class ClockInTests
     {
