@@ -26,10 +26,10 @@ namespace HR.API.Controllers
 
         [HttpGet("{id:int}")]
         [Authorize(Roles = "HRManager,SystemAdmin")]
-        public async Task<ActionResult> GetById([FromRoute] int id)
+        public async Task<ActionResult> GetById([FromRoute] int id, CancellationToken cancellationToken)
         {
-            var location = await mediator.Send(new GetLocationByIdQuery(id));
-            return Ok(ApiResponse<LocationReadDTO>.SuccessResponse(location, "Location retrieved successfully"));
+            var response = await mediator.Send(new GetLocationByIdQuery(id), cancellationToken);
+            return Ok(response);
         }
 
         [HttpPost]
